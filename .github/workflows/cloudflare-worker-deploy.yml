@@ -2,19 +2,10 @@ name: Deploy Phantom EA Lite Cloud Worker
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "cloudflare-worker/**"
-      - ".github/workflows/cloudflare-worker-deploy.yml"
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: cloudflare-worker
     steps:
       - name: Checkout
         uses: actions/checkout@v4
