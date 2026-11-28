@@ -1,12 +1,12 @@
 {
-  "name": "Phantom EA Lite",
-  "short_name": "Phantom EA",
+  "name": "Phantom EA Lite Pro",
+  "short_name": "Phantom EA Pro",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0b1220",
   "theme_color": "#101827",
-  "description": "Dashboard simulasi manajemen risiko trading",
+  "description": "Dashboard analisis pasar dan simulasi trading dengan manajemen risiko",
   "icons": [
     {
       "src": "./icon.svg",
