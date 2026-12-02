@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths:
       - 'android/**'
+      - 'index.html'
+      - 'api/market.js'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'vercel.json'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 permissions:
