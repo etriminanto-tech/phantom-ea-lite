@@ -15,6 +15,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        setTitle("Phantom EA Lite");
         FrameLayout root = new FrameLayout(this);
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
@@ -23,9 +24,13 @@ public class MainActivity extends Activity {
         settings.setDatabaseEnabled(true);
         settings.setLoadsImagesAutomatically(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setSupportZoom(false);
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setBackgroundColor(0xFF080E19);
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         webView.loadUrl(APP_URL);
