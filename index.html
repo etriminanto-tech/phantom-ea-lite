@@ -83,6 +83,16 @@ a{color:#8ebaff}
 <div class="field"><label for="assistant-command">Perintah Anda</label><input id="assistant-command" type="text" autocomplete="off" placeholder="Contoh: analisis BTC sekarang"></div>
 <div class="buttons"><button class="primary" id="run-command" type="button">Jalankan perintah</button><button id="start-monitor" type="button">Mulai pantau otomatis</button><button id="stop-monitor" type="button" disabled>Hentikan</button></div>
 <p class="note" id="command-status" aria-live="polite">Siap menerima perintah. Pemantauan otomatis sedang berhenti.</p><p class="note" id="paper-status" aria-live="polite">Simulasi otomatis belum berjalan. Posisi virtual hanya aktif saat pemantauan berjalan.</p>
+<section class="card" id="ai-remote-card" data-page="dashboard">
+<h2>Mesin AI & remote control (DEMO)</h2>
+<p class="note">Mesin analisis berbasis aturan yang dapat dijelaskan; bukan model AI generatif. Remote control bekerja antarperangkat yang masuk dengan akun Phantom yang sama dan tersambung internet.</p>
+<div class="row"><div class="field"><label>Penilaian mesin</label><strong id="ai-decision">Menunggu analisis</strong></div><div class="field"><label>Skor keyakinan aturan</label><strong id="ai-confidence">—</strong></div></div>
+<p class="note" id="ai-explanation">Jalankan analisis untuk melihat alasan sinyal.</p>
+<div class="row"><div class="field"><label>Status remote</label><strong id="remote-status">Perlu login cloud</strong></div><div class="field"><label>Perangkat terakhir menerima perintah</label><strong id="remote-last-command">Belum ada</strong></div></div>
+<div class="buttons"><button class="primary" id="remote-start" type="button">Mulai pantau di perangkat lain</button><button id="remote-stop" type="button">Hentikan pantauan</button><button id="remote-refresh" type="button">Minta analisis sekarang</button></div>
+<p class="note" id="remote-message" aria-live="polite">Remote hanya mengendalikan pemantauan dan simulasi lokal. Tidak ada API key Bitunix dan tidak ada order yang dikirim.</p>
+</section>
+
 </section>
 <h2>Status strategi & hasil audit otomatis</h2>
 <div class="row">
@@ -208,7 +218,7 @@ async function syncCloud(){
  if(cloudSyncInFlight){cloudSyncDirty=true;return}
  cloudSyncInFlight=true;cloudSyncDirty=false;const revision=cloudSyncRevision;
  try{
-  const payload={schema_version:1,rows,capital:$('capital').value,risk:$('risk').value,symbol:$('symbol').value,updated_at:new Date().toISOString()};
+  const payload={schema_version:1,rows,capital:$('capital').value,risk:$('risk').value,symbol:$('symbol').value,remote:window.__phantomRemoteState||null,updated_at:new Date().toISOString()};
   const {error}=await sb.from('user_app_state').upsert({user_id:currentUser.id,payload,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   if(error)throw error;
   if(revision===cloudSyncRevision)authMessage('Akun aktif • data terakhir berhasil tersinkron ke cloud.');
@@ -228,6 +238,7 @@ async function loadCloud(){
    if(p.capital)$('capital').value=p.capital;
    if(p.risk)$('risk').value=p.risk;
    if(['EURUSD','XAUUSD','BTCUSDT'].includes(p.symbol))$('symbol').value=p.symbol;
+   if(p.remote)receiveRemoteState(p.remote);
    update();
    authMessage('Data cloud berhasil dimuat untuk '+currentUser.email+'.');
   }else{
@@ -240,8 +251,8 @@ async function handleSession(session){
  currentUser=session?.user||null;
  $('auth-signin').hidden=!!currentUser;$('auth-signup').hidden=!!currentUser;$('auth-signout').hidden=!currentUser;
  $('auth-email').disabled=!!currentUser;$('auth-password').disabled=!!currentUser;
- if(currentUser){authMessage('Login sebagai '+currentUser.email+' • memuat data cloud…');await loadCloud()}
- else authMessage('Belum masuk. Data masih disimpan di perangkat ini.');
+ if(currentUser){authMessage('Login sebagai '+currentUser.email+' • memuat data cloud…');await loadCloud();startRemotePolling();$('remote-status').textContent='Online • polling 5 detik'}
+ else {authMessage('Belum masuk. Data masih disimpan di perangkat ini.');$('remote-status').textContent='Perlu login cloud';if(remotePollTimer){clearInterval(remotePollTimer);remotePollTimer=null}}
 }
 
 const navButtons=[...document.querySelectorAll('#app-nav button')];
@@ -305,9 +316,26 @@ if(buyCount===3){decision='BUY (SIMULASI)';decisionClass='positive';reason='Semu
 else if(sellCount===3){decision='SELL (SIMULASI)';decisionClass='negative';reason='Semua kondisi SELL terpenuhi: EMA bearish, RSI di zona 30–50, dan MACD di bawah Signal.'}
 else{reason='Belum ada keselarasan penuh. BUY '+buyCount+'/3 kondisi; SELL '+sellCount+'/3 kondisi. Tunggu candle tertutup berikutnya.'}
 $('auto-signal').textContent=decision;$('auto-signal').className=decisionClass;$('signal-count').textContent=Math.max(buyCount,sellCount)+'/3 kondisi';$('signal-reason').textContent=reason;window.__phantomAnalysis={signal:buyCount===3?'BUY':sellCount===3?'SELL':'NO TRADE',price:closes[last],candleTime:Number(candles[last].time),high:Number(candles[last].high),low:Number(candles[last].low),close:Number(candles[last].close),atr:(()=>{let sum=0;for(let j=Math.max(1,closes.length-14);j<closes.length;j++){const prevClose=closes[j-1];sum+=Math.max(Number(candles[j].high)-Number(candles[j].low),Math.abs(Number(candles[j].high)-prevClose),Math.abs(Number(candles[j].low)-prevClose))}return sum/Math.min(14,closes.length-1)})()};
-let label='Netral';let cls='muted';if(e9[prev]<=e21[prev]&&e9[last]>e21[last]){label='Persilangan bullish (EMA 9 naik di atas EMA 21)';cls='positive'}else if(e9[prev]>=e21[prev]&&e9[last]<e21[last]){label='Persilangan bearish (EMA 9 turun di bawah EMA 21)';cls='negative'}else if(e9[last]>e21[last]){label='Bullish — EMA 9 di atas EMA 21';cls='positive'}else if(e9[last]<e21[last]){label='Bearish — EMA 9 di bawah EMA 21';cls='negative'}$('ema9').textContent=e9[last].toLocaleString('en-US',{maximumFractionDigits:4});$('ema21').textContent=e21[last].toLocaleString('en-US',{maximumFractionDigits:4});sig.textContent=label;sig.className=cls;$('candle-count').textContent=candles.length+' candle';time.textContent='Sumber: '+'Bitunix Futures public API'+' • Candle terakhir ditutup: '+new Date(Number(candles[last].time)).toLocaleString('id-ID')+' • '+new Date().toLocaleString('id-ID')}catch(e){sig.textContent='Analisis belum berhasil';sig.className='negative';time.textContent='Gagal mengambil candle: '+e.message}finally{btn.disabled=false}}
+let label='Netral';let cls='muted';if(e9[prev]<=e21[prev]&&e9[last]>e21[last]){label='Persilangan bullish (EMA 9 naik di atas EMA 21)';cls='positive'}else if(e9[prev]>=e21[prev]&&e9[last]<e21[last]){label='Persilangan bearish (EMA 9 turun di bawah EMA 21)';cls='negative'}else if(e9[last]>e21[last]){label='Bullish — EMA 9 di atas EMA 21';cls='positive'}else if(e9[last]<e21[last]){label='Bearish — EMA 9 di bawah EMA 21';cls='negative'}$('ema9').textContent=e9[last].toLocaleString('en-US',{maximumFractionDigits:4});$('ema21').textContent=e21[last].toLocaleString('en-US',{maximumFractionDigits:4});sig.textContent=label;sig.className=cls;$('candle-count').textContent=candles.length+' candle';time.textContent='Sumber: '+'Bitunix Futures public API'+' • Candle terakhir ditutup: '+new Date(Number(candles[last].time)).toLocaleString('id-ID')+' • '+new Date().toLocaleString('id-ID'));renderAiInsight()}catch(e){sig.textContent='Analisis belum berhasil';sig.className='negative';time.textContent='Gagal mengambil candle: '+e.message}finally{btn.disabled=false}}
 
+function renderAiInsight(){
+ const a=window.__phantomAnalysis;if(!a){$('ai-decision').textContent='Menunggu analisis';$('ai-confidence').textContent='—';return}
+ const e9=Number(($('ema9').textContent||'').replace(/,/g,'')),e21=Number(($('ema21').textContent||'').replace(/,/g,'')),e50=Number(($('ema50').textContent||'').replace(/,/g,'')),e200=Number(($('ema200').textContent||'').replace(/,/g,'')),rsi=Number($('rsi14').textContent),macd=Number($('macd-line').textContent),signal=Number($('macd-signal').textContent);
+ let buy=0,sell=0,reasons=[];if(e9>e21){buy++;reasons.push('EMA 9 di atas EMA 21')}else if(e9<e21){sell++;reasons.push('EMA 9 di bawah EMA 21')}
+ if(e50>e200){buy++;reasons.push('tren EMA 50/200 bullish')}else if(e50<e200){sell++;reasons.push('tren EMA 50/200 bearish')}
+ if(rsi>50&&rsi<70)buy++;else if(rsi<50&&rsi>30)sell++;else reasons.push('RSI di luar zona konfirmasi')
+ if(macd>signal)buy++;else if(macd<signal)sell++;
+ const total=Math.max(buy,sell),decision=buy>=3&&buy>sell?'BUY (SIMULASI)':sell>=3&&sell>buy?'SELL (SIMULASI)':'NO TRADE';
+ $('ai-decision').textContent=decision;$('ai-decision').className=decision.startsWith('BUY')?'positive':decision.startsWith('SELL')?'negative':'muted';$('ai-confidence').textContent=Math.round(total/4*100)+'% kecocokan aturan';$('ai-explanation').textContent='BUY '+buy+'/4 • SELL '+sell+'/4. '+(reasons.join('; ')||'Indikator searah')+'. Skor ini bukan probabilitas menang dan bukan rekomendasi transaksi.';
+}
 $('load-ema').onclick=loadEma;
+
+window.__phantomRemoteState=window.__phantomRemoteState||null;let remotePollTimer=null,lastRemoteCommandId=localStorage.getItem('phantom-remote-last-command-v1')||'';
+function remoteMessage(msg,error=false){$('remote-message').textContent=msg;$('remote-message').className='note'+(error?' negative':'')}
+function receiveRemoteState(remote){if(!remote||typeof remote!=='object')return;window.__phantomRemoteState=remote;$('remote-last-command').textContent=remote.command||'Belum ada';$('remote-status').textContent='Cloud tersinkron';const id=String(remote.commandId||'');if(!id||id===lastRemoteCommandId)return;lastRemoteCommandId=id;localStorage.setItem('phantom-remote-last-command-v1',id);if(remote.command==='start'){startMonitoring();remoteMessage('Perintah remote diterima: pemantauan dimulai pada perangkat ini.')}else if(remote.command==='stop'){stopMonitoring();remoteMessage('Perintah remote diterima: pemantauan dihentikan pada perangkat ini.')}else if(remote.command==='refresh'){(async()=>{await loadMarket();await loadEma();remoteMessage('Perintah remote diterima: harga dan analisis diperbarui.')})()}}
+async function sendRemoteCommand(command){if(!sb||!currentUser){remoteMessage('Masuk ke akun cloud yang sama pada kedua perangkat terlebih dahulu.',true);return}try{const {data,error}=await sb.from('user_app_state').select('payload').eq('user_id',currentUser.id).maybeSingle();if(error)throw error;const payload=data?.payload&&typeof data.payload==='object'?data.payload:{};const remote={command,commandId:String(Date.now()),sentAt:new Date().toISOString(),source:'phantom-ea-lite-demo'};payload.remote=remote;payload.schema_version=1;payload.updated_at=new Date().toISOString();const {error:writeError}=await sb.from('user_app_state').upsert({user_id:currentUser.id,payload,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(writeError)throw writeError;window.__phantomRemoteState=remote;lastRemoteCommandId=remote.commandId;localStorage.setItem('phantom-remote-last-command-v1',lastRemoteCommandId);$('remote-last-command').textContent=command;remoteMessage('Perintah '+command+' dikirim ke cloud. Perangkat tujuan harus login dan online.')}catch(e){remoteMessage('Gagal mengirim perintah remote: '+(e.message||'kesalahan cloud'),true)}}
+function startRemotePolling(){if(remotePollTimer||!sb||!currentUser)return;remotePollTimer=setInterval(async()=>{if(document.visibilityState==='hidden'||!currentUser)return;try{const {data,error}=await sb.from('user_app_state').select('payload').eq('user_id',currentUser.id).maybeSingle();if(error)throw error;if(data?.payload?.remote)receiveRemoteState(data.payload.remote);$('remote-status').textContent='Online • polling 5 detik'}catch(e){$('remote-status').textContent='Cloud terputus'}} ,5000)}
+$('remote-start').onclick=()=>sendRemoteCommand('start');$('remote-stop').onclick=()=>sendRemoteCommand('stop');$('remote-refresh').onclick=()=>sendRemoteCommand('refresh');
 let paperPosition=(()=>{try{return JSON.parse(localStorage.getItem('phantom-paper-position-v1')||'null')}catch(e){return null}})();
 function savePaperPosition(){try{if(paperPosition)localStorage.setItem('phantom-paper-position-v1',JSON.stringify(paperPosition));else localStorage.removeItem('phantom-paper-position-v1')}catch(e){}}
 function paperStatus(message,error=false){const el=$('paper-status');if(el){el.textContent=message;el.className='note'+(error?' negative':'')}}
