@@ -464,13 +464,13 @@ async function loadBrokerRegistry(){
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
   $('broker-architecture').textContent=data.architecture||'Tidak diketahui';
-  $('broker-live').textContent=data.live_trading_enabled===false?'NONAKTIF':'Status tidak terverifikasi';
-  $('broker-withdrawals').textContent=data.withdrawals_enabled===false?'NONAKTIF':'Status tidak terverifikasi';
+  $('broker-live').textContent=(data.liveTradingEnabled===false||data.live_trading_enabled===false)?'NONAKTIF':'Status tidak terverifikasi';
+  $('broker-withdrawals').textContent=(data.withdrawalsEnabled===false||data.withdrawals_enabled===false)?'NONAKTIF':'Status tidak terverifikasi';
   list.replaceChildren();
   (Array.isArray(data.connectors)?data.connectors:[]).forEach(connector=>{
    const item=document.createElement('div');item.className='card';item.style.marginTop='9px';item.style.padding='12px';
    const name=document.createElement('strong');name.textContent=connector.name||connector.id||'Konektor';
-   const state=document.createElement('p');state.className='note';state.textContent='Status: '+(connector.status||'unknown')+' • Mode demo: '+(connector.demo_mode?'aktif':'belum tersedia');
+   const state=document.createElement('p');state.className='note';state.textContent='Status: '+(connector.status||'unknown')+' • Mode demo: '+((connector.demoMode===true||connector.demo_mode===true)?'aktif':'belum tersedia');
    const caps=document.createElement('p');caps.className='note';caps.textContent='Kemampuan: '+((Array.isArray(connector.capabilities)&&connector.capabilities.length)?connector.capabilities.join(', '):'Belum ada akses data');
    item.append(name,state,caps);list.append(item);
   });
