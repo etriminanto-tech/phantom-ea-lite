@@ -69,6 +69,13 @@ a{color:#8ebaff}
 <div id="auth-recovery" hidden style="margin-top:12px"><div class="field"><label for="auth-new-password">Kata sandi baru (minimal 8 karakter)</label><input id="auth-new-password" type="password" minlength="8" autocomplete="new-password" placeholder="Buat kata sandi baru"></div><button class="primary" id="auth-update-password" type="button">Simpan kata sandi baru</button></div>
 <p class="note" id="auth-status" aria-live="polite">Belum masuk. Data masih disimpan di perangkat ini.</p>
 </section>
+<section class="card" data-page="settings" id="broker-connectors">
+<h2>Konektor broker universal</h2>
+<p class="note">Registri konektor resmi. Mode saat ini SIMULASI SAJA; konektor yang belum memiliki API resmi hanya ditampilkan sebagai belum terhubung. Tidak ada kolom API key di aplikasi.</p>
+<div class="row"><div class="field"><label>Arsitektur</label><strong id="broker-architecture">Memuat…</strong></div><div class="field"><label>Eksekusi live</label><strong class="negative" id="broker-live">Memuat…</strong></div><div class="field"><label>Penarikan</label><strong class="negative" id="broker-withdrawals">Memuat…</strong></div></div>
+<div id="broker-list" aria-live="polite"><p class="note">Mengambil status konektor…</p></div>
+<p class="note" id="broker-status">Memeriksa registri dari server…</p>
+</section>
 <div class="grid">
  <div class="card metric"><span>Modal awal</span><strong id="starting">50.00 USDT</strong></div>
  <div class="card metric"><span>Risiko per transaksi</span><strong id="riskamt">0.50 USDT</strong></div>
@@ -450,5 +457,27 @@ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();ins
 installButton.addEventListener('click',async()=>{if(!installPrompt){alert('Jika tombol instal belum tersedia, buka menu Chrome ⋮ lalu pilih Tambahkan ke layar utama atau Instal aplikasi.');return}installPrompt.prompt();const choice=await installPrompt.userChoice;if(choice&&choice.outcome==='accepted')installButton.hidden=true;installPrompt=null});
 window.addEventListener('appinstalled',()=>{installButton.hidden=true;installPrompt=null});
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+async function loadBrokerRegistry(){
+ const status=$('broker-status'),list=$('broker-list');
+ try{
+  const response=await fetch('/api/brokers',{cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();
+  $('broker-architecture').textContent=data.architecture||'Tidak diketahui';
+  $('broker-live').textContent=data.live_trading_enabled===false?'NONAKTIF':'Status tidak terverifikasi';
+  $('broker-withdrawals').textContent=data.withdrawals_enabled===false?'NONAKTIF':'Status tidak terverifikasi';
+  list.replaceChildren();
+  (Array.isArray(data.connectors)?data.connectors:[]).forEach(connector=>{
+   const item=document.createElement('div');item.className='card';item.style.marginTop='9px';item.style.padding='12px';
+   const name=document.createElement('strong');name.textContent=connector.name||connector.id||'Konektor';
+   const state=document.createElement('p');state.className='note';state.textContent='Status: '+(connector.status||'unknown')+' • Mode demo: '+(connector.demo_mode?'aktif':'belum tersedia');
+   const caps=document.createElement('p');caps.className='note';caps.textContent='Kemampuan: '+((Array.isArray(connector.capabilities)&&connector.capabilities.length)?connector.capabilities.join(', '):'Belum ada akses data');
+   item.append(name,state,caps);list.append(item);
+  });
+  if(!list.childElementCount){const p=document.createElement('p');p.className='note';p.textContent='Belum ada konektor yang terdaftar.';list.append(p)}
+  status.textContent='Registri berhasil dimuat dari server • '+new Date().toLocaleString('id-ID')+'. Kredensial privat belum dikonfigurasi.';
+ }catch(error){status.textContent='Registri belum dapat dimuat: '+error.message+'. Coba muat ulang saat koneksi tersedia.';status.className='note negative'}
+}
+loadBrokerRegistry();
 })();
 </script></body></html>
