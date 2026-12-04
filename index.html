@@ -111,6 +111,21 @@ a{color:#8ebaff}
 <p class="note" id="market-time">Data belum diambil. Endpoint publik Bitunix; tidak memerlukan API key dan tidak mengirim order.</p>
 <p class="note">Harga pasar ini hanya untuk referensi BTCUSDT. Tidak digunakan otomatis untuk menghitung P/L transaksi simulasi dan bukan harga EURUSD/XAUUSD.</p>
 </section>
+<section class="card"><h2>Data pasar Forex & Gold (read-only)</h2>
+<p class="note">Feed publik pihak ketiga berbasis MT5, bersifat indikatif dan dapat berbeda dari harga broker/akun Anda. Data hanya untuk analisis dan simulasi.</p>
+<div class="row">
+ <div class="field"><label for="fx-symbol">Instrumen</label><select id="fx-symbol"><option value="XAUUSD">XAUUSD — Gold</option><option value="EURUSD">EURUSD</option><option value="GBPUSD">GBPUSD</option><option value="USDJPY">USDJPY</option></select></div>
+ <div class="field"><label for="fx-interval">Timeframe candle</label><select id="fx-interval"><option value="5m">5 menit</option><option value="15m" selected>15 menit</option><option value="1h">1 jam</option><option value="4h">4 jam</option><option value="1d">1 hari</option></select></div>
+</div>
+<div class="row" style="margin-top:12px">
+ <div class="field"><label>Bid</label><strong id="fx-bid">Belum dimuat</strong></div>
+ <div class="field"><label>Ask</label><strong id="fx-ask">Belum dimuat</strong></div>
+ <div class="field"><label>Spread</label><strong id="fx-spread">—</strong></div>
+</div>
+<div class="buttons"><button class="primary" id="fx-refresh">Ambil harga & candle</button></div>
+<p class="note" id="fx-status">Data belum dimuat.</p>
+<div id="fx-candle-wrap" style="overflow-x:auto;display:none;margin-top:10px"><table><thead><tr><th>Waktu UTC</th><th>Open</th><th>High</th><th>Low</th><th>Close</th></tr></thead><tbody id="fx-candles"></tbody></table></div>
+</section>
 <section class="card"><h2>Analisis EMA 9/21 + EMA 50/200 + RSI 14 + MACD — BTCUSDT</h2>
 <div class="row">
  <div class="field"><label>Timeframe</label><strong>15 menit</strong></div>
@@ -479,5 +494,36 @@ async function loadBrokerRegistry(){
  }catch(error){status.textContent='Registri belum dapat dimuat: '+error.message+'. Coba muat ulang saat koneksi tersedia.';status.className='note negative'}
 }
 loadBrokerRegistry();
+async function loadFxMarket(){
+ const symbol=$('fx-symbol').value,interval=$('fx-interval').value,btn=$('fx-refresh'),status=$('fx-status');
+ btn.disabled=true;status.className='note';status.textContent='Mengambil quote dan candle '+symbol+'…';
+ try{
+  const [tickRes,barsRes]=await Promise.all([
+   fetch('/api/forex?type=ticker&symbol='+encodeURIComponent(symbol),{cache:'no-store'}),
+   fetch('/api/forex?type=kline&symbol='+encodeURIComponent(symbol)+'&interval='+encodeURIComponent(interval)+'&limit=30',{cache:'no-store'})
+  ]);
+  if(!tickRes.ok||!barsRes.ok)throw new Error('HTTP '+(!tickRes.ok?tickRes.status:barsRes.status));
+  const tick=await tickRes.json(),bars=await barsRes.json();
+  if(!tick.ok||!bars.ok)throw new Error(tick.error||bars.error||'Respons data tidak valid');
+  const q=tick.data,b=bars.data.bars;
+  $('fx-bid').textContent=Number(q.bid).toLocaleString('en-US',{maximumFractionDigits:5});
+  $('fx-ask').textContent=Number(q.ask).toLocaleString('en-US',{maximumFractionDigits:5});
+  $('fx-spread').textContent=(Number(q.ask)-Number(q.bid)).toLocaleString('en-US',{maximumFractionDigits:5});
+  const closed=b.filter(x=>x.isOpen!==true).slice(-10).reverse();
+  $('fx-candles').replaceChildren();
+  closed.forEach(c=>{
+   const tr=document.createElement('tr');
+   [new Date(c.openTime).toLocaleString('id-ID',{timeZone:'UTC'})+' UTC',c.open,c.high,c.low,c.close].forEach(v=>{
+    const td=document.createElement('td');td.textContent=typeof v==='number'?v.toLocaleString('en-US',{maximumFractionDigits:5}):String(v);tr.append(td);
+   });
+   $('fx-candles').append(tr);
+  });
+  $('fx-candle-wrap').style.display=closed.length?'block':'none';
+  status.textContent='Berhasil • '+symbol+' • '+interval+' • '+closed.length+' candle tertutup • sumber: '+(q.source||'MT5 feed')+' • '+new Date(q.time||tick.fetchedAt).toLocaleString('id-ID')+'. Candle terbuka tidak digunakan.';
+ }catch(error){status.textContent='Data Forex/Gold gagal dimuat: '+error.message;status.className='note negative'}
+ finally{btn.disabled=false}
+}
+$('fx-refresh').addEventListener('click',loadFxMarket);
+loadFxMarket();
 })();
 </script></body></html>
