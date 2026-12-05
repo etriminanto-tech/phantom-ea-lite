@@ -552,8 +552,13 @@ async function loadFxMarket(){
   $('fx-rsi').textContent=fmt(rsi);
   $('fx-macd').textContent=fmt(m)+' / '+fmt(ms);
   const sr=ordered.slice(-20);$('fx-support').textContent=sr.length?fmt(Math.min(...sr.map(x=>Number(x.low)))):'—';$('fx-resistance').textContent=sr.length?fmt(Math.max(...sr.map(x=>Number(x.high)))):'—';
-  const quoteTime=q.timestamp?new Date(q.timestamp):new Date(tick.fetchedAt);
-  const age=Number(q.quoteAgeSeconds||0),stale=q.stale===true||age>300,closedMarket=q.marketState==='closed';
+  const parsedAge=Number(q.quoteAgeSeconds);
+  const age=q.quoteAgeSeconds!==null&&q.quoteAgeSeconds!==undefined&&Number.isFinite(parsedAge)&&parsedAge>=0?parsedAge:null;
+  const quoteTimeValue=q.timestamp||q.time||tick.fetchedAt;
+  const parsedQuoteTime=Date.parse(quoteTimeValue);
+  const quoteTime=Number.isFinite(parsedQuoteTime)?new Date(parsedQuoteTime):null;
+  // Fail closed: an unknown quote age must never be treated as a fresh/live quote.
+  const stale=q.stale===true||age===null||age>300,closedMarket=String(q.marketState||'').toLowerCase()==='closed';
   const ready=ordered.length>=200&&rsi!==null&&m!==null&&ms!==null&&!stale&&!closedMarket;
   let count=0,signalText=(stale||closedMarket)?'DATA LAMA / PASAR TUTUP • NO TRADE':'DATA BELUM CUKUP • NO TRADE',signalClass='muted';
   if(ready){const bull=a9>a21&&rsi>50&&rsi<70&&m>ms&&a50>a200&&closes.at(-1)>a200;const bear=a9<a21&&rsi<50&&rsi>30&&m<ms&&a50<a200&&closes.at(-1)<a200;
@@ -562,8 +567,8 @@ async function loadFxMarket(){
   $('fx-signal').textContent=signalText;$('fx-signal').className=signalClass;$('fx-confirm').textContent=count+'/3';
   const dataReady=ordered.length+' candle tertutup • EMA200 '+(a200===null?'belum tersedia':'tersedia')+'. Sinyal hanya evaluasi teknis; bukan rekomendasi atau order.';
   $('fx-analysis-note').textContent=dataReady+(stale?' Kutipan harga sudah lama/pasar tutup; jangan gunakan untuk keputusan transaksi.':'');
-  const freshness=closedMarket?'PASAR TUTUP • kutipan terakhir':(stale?'DATA LAMA • bukan harga live':'DATA TERBARU');
-  status.textContent=freshness+' • '+symbol+' • '+interval+' • '+closed.length+' candle tertutup • sumber: '+(q.source||'MT5 feed')+' • waktu quote '+quoteTime.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})+' WITA'+(Number.isFinite(age)?' • usia data '+Math.round(age/60)+' menit':'')+'. Candle terbuka tidak digunakan.';
+  const freshness=closedMarket?'PASAR TUTUP • kutipan terakhir':(age===null?'USIA DATA TIDAK DIKETAHUI • NO TRADE':(stale?'DATA LAMA • bukan harga live':'DATA TERBARU'));
+  status.textContent=freshness+' • '+symbol+' • '+interval+' • '+closed.length+' candle tertutup • sumber: '+(q.source||'MT5 feed')+' • waktu quote '+(quoteTime?quoteTime.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})+' WITA':'tidak tersedia')+(age!==null?' • usia data '+Math.round(age/60)+' menit':'')+'. Candle terbuka tidak digunakan.';
   status.className=(closedMarket||stale)?'note negative':'note positive';
  }catch(error){status.textContent='Data Forex/Gold gagal dimuat: '+error.message;status.className='note negative'}
  finally{btn.disabled=false}
