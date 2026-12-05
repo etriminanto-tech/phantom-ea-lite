@@ -23,7 +23,14 @@ export default async function handler(req, res) {
     if (!allowedIntervals.has(interval)) {
       return res.status(400).json({ ok: false, error: "Interval not allowed" });
     }
-    const rawLimit = req.query.limit === undefined ? "100" : String(req.query.limit);\n    if (!/^\\d+$/.test(rawLimit)) {\n      return res.status(400).json({ ok: false, error: "Limit must be an integer" });\n    }\n    const limit = Number(rawLimit);\n    if (!Number.isSafeInteger(limit) || limit < 10 || limit > 500) {\n      return res.status(400).json({ ok: false, error: "Limit must be between 10 and 500" });\n    }
+    const rawLimit = req.query.limit === undefined ? "100" : String(req.query.limit);
+    if (!/^\d+$/.test(rawLimit)) {
+      return res.status(400).json({ ok: false, error: "Limit must be an integer" });
+    }
+    const limit = Number(rawLimit);
+    if (!Number.isSafeInteger(limit) || limit < 10 || limit > 500) {
+      return res.status(400).json({ ok: false, error: "Limit must be between 10 and 500" });
+    }
     const params = new URLSearchParams({ interval, limit: String(limit) });
     url = base + encodeURIComponent(symbol) + "/ohlc?" + params.toString();
   } else {
