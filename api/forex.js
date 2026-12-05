@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     if (!allowedIntervals.has(interval)) {
       return res.status(400).json({ ok: false, error: "Interval not allowed" });
     }
-    const limit = Math.min(500, Math.max(10, Number.parseInt(req.query.limit || "100", 10) || 100));
+    const rawLimit = req.query.limit === undefined ? "100" : String(req.query.limit);\n    if (!/^\\d+$/.test(rawLimit)) {\n      return res.status(400).json({ ok: false, error: "Limit must be an integer" });\n    }\n    const limit = Number(rawLimit);\n    if (!Number.isSafeInteger(limit) || limit < 10 || limit > 500) {\n      return res.status(400).json({ ok: false, error: "Limit must be between 10 and 500" });\n    }
     const params = new URLSearchParams({ interval, limit: String(limit) });
     url = base + encodeURIComponent(symbol) + "/ohlc?" + params.toString();
   } else {
@@ -36,10 +36,10 @@ export default async function handler(req, res) {
     if (!upstream.ok) {
       return res.status(502).json({ ok: false, error: "Market data provider error", upstreamStatus: upstream.status });
     }
-    if (type === "ticker" && (!body || body.symbol !== symbol || !Number.isFinite(Number(body.bid)) || !Number.isFinite(Number(body.ask)))) {
+    if (type === "ticker" && (!body || body.symbol !== symbol || !Number.isFinite(Number(body.bid)) || !Number.isFinite(Number(body.ask)) || Number(body.bid) <= 0 || Number(body.ask) < Number(body.bid))) {
       return res.status(502).json({ ok: false, error: "Unexpected ticker response" });
     }
-    if (type === "kline" && (!body || body.symbol !== symbol || !Array.isArray(body.bars))) {
+    if (type === "kline" && (!body || body.symbol !== symbol || !Array.isArray(body.bars) || body.bars.length === 0)) {
       return res.status(502).json({ ok: false, error: "Unexpected candle response" });
     }
     return res.status(200).json({
