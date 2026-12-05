@@ -19,7 +19,10 @@
 </div><p id="caveat" class="note">Hasil akan ditampilkan setelah pengujian.</p><div class="scroll"><table><thead><tr><th>Waktu entry</th><th>Arah</th><th>Entry</th><th>Exit</th><th>P/L bersih</th><th>Alasan</th></tr></thead><tbody id="history"><tr><td colspan="6">Belum ada hasil.</td></tr></tbody></table></div></section>
 <p class="note"><a href="/">Kembali ke Phantom EA Lite</a></p>
 </main><script>
-(()=>{const $=id=>document.getElementById(id),fmt=(v,d=5)=>Number(v).toLocaleString('en-US',{maximumFractionDigits:d});\nconst defaultSpreads={XAUUSD:0.15,EURUSD:0.00015,GBPUSD:0.00020};\nfunction setSpreadDefault(){const el=$('spread');el.value=String(defaultSpreads[$('symbol').value]??0);el.title='Asumsi spread total untuk instrumen terpilih; sesuaikan dengan broker.'}\n$('symbol').addEventListener('change',setSpreadDefault);
+(()=>{const $=id=>document.getElementById(id),fmt=(v,d=5)=>Number(v).toLocaleString('en-US',{maximumFractionDigits:d});
+const defaultSpreads={XAUUSD:0.15,EURUSD:0.00015,GBPUSD:0.00020};
+function setSpreadDefault(){const el=$('spread');el.value=String(defaultSpreads[$('symbol').value]??0);el.title='Asumsi spread total untuk instrumen terpilih; sesuaikan dengan broker.'}
+$('symbol').addEventListener('change',setSpreadDefault);
 const ema=(v,p)=>{const a=Array(v.length).fill(null);if(v.length<p)return a;const k=2/(p+1);let x=v.slice(0,p).reduce((s,n)=>s+n,0)/p;a[p-1]=x;for(let i=p;i<v.length;i++){x=v[i]*k+x*(1-k);a[i]=x}return a};
 function rsi(v,p=14){const a=Array(v.length).fill(null);if(v.length<=p)return a;let g=0,l=0;for(let i=1;i<=p;i++){let d=v[i]-v[i-1];g+=Math.max(d,0);l+=Math.max(-d,0)}g/=p;l/=p;a[p]=l===0?100:100-100/(1+g/l);for(let i=p+1;i<v.length;i++){let d=v[i]-v[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p;a[i]=l===0?100:100-100/(1+g/l)}return a}
 function atr(h,l,c,p=14){const a=Array(c.length).fill(null);let sum=0;for(let i=0;i<c.length;i++){let prev=i?c[i-1]:c[i],tr=Math.max(h[i]-l[i],Math.abs(h[i]-prev),Math.abs(l[i]-prev));if(i<p){sum+=tr;if(i===p-1)a[i]=sum/p}else a[i]=(a[i-1]*(p-1)+tr)/p}return a}
@@ -47,6 +50,7 @@ $('history').innerHTML=records.slice(-20).reverse().map(t=>'<tr><td>'+new Date(t
 $('caveat').textContent='Simulasi '+symbol+' '+interval+' • '+new Date(bars[0].time).toLocaleString('id-ID')+' sampai '+new Date(bars.at(-1).time).toLocaleString('id-ID')+'. '+records.length+' posisi. Risiko dihitung memakai faktor nilai virtual '+valueFactor+' USD/unit untuk gerak harga 1.0. Tidak memodelkan spesifikasi lot, swap, margin, likuiditas, gap, atau eksekusi broker. Candle historis terbatas pada feed penyedia; hasil ini bukan bukti strategi menguntungkan.';
 status.textContent='Backtest selesai • '+bars.length+' candle tertutup tervalidasi • '+records.length+' posisi simulasi.';status.className='note';
 }catch(e){status.textContent='Backtest gagal: '+e.message;status.className='note negative'}finally{btn.disabled=false}}
-setSpreadDefault();\n$('run').addEventListener('click',run);
+setSpreadDefault();
+$('run').addEventListener('click',run);
 })();
 </script></body></html>
