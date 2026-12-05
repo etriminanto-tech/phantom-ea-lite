@@ -550,7 +550,7 @@ async function loadFxMarket(){
   $('fx-ema-trend').textContent=fmt(a50)+' / '+fmt(a200);
   $('fx-rsi').textContent=fmt(rsi);
   $('fx-macd').textContent=fmt(m)+' / '+fmt(ms);
-  const sr=ordered.slice(-20);$('fx-support').textContent=sr.length?fmt(Math.min(...sr.map(x=>Number(x.low))):'—';$('fx-resistance').textContent=sr.length?fmt(Math.max(...sr.map(x=>Number(x.high)))):'—';
+  const sr=ordered.slice(-20);$('fx-support').textContent=sr.length?fmt(Math.min(...sr.map(x=>Number(x.low)))):'—';$('fx-resistance').textContent=sr.length?fmt(Math.max(...sr.map(x=>Number(x.high)))):'—';
   const ready=ordered.length>=200&&rsi!==null&&m!==null&&ms!==null;
   let count=0,signalText='DATA BELUM CUKUP • NO TRADE',signalClass='muted';
   if(ready){const bull=a9>a21&&rsi>50&&rsi<70&&m>ms&&a50>a200&&closes.at(-1)>a200;const bear=a9<a21&&rsi<50&&rsi>30&&m<ms&&a50<a200&&closes.at(-1)<a200;
