@@ -49,13 +49,32 @@ export default async function handler(req, res) {
     if (type === "kline" && (!body || body.symbol !== symbol || !Array.isArray(body.bars) || body.bars.length === 0)) {
       return res.status(502).json({ ok: false, error: "Unexpected candle response" });
     }
+
+    const fetchedAt = new Date().toISOString();
+    let data = body;
+    if (type === "ticker") {
+      const quoteTimestamp = body.timestamp || body.time || body.lastQuoteAt;
+      const parsedQuoteTime = quoteTimestamp ? Date.parse(quoteTimestamp) : NaN;
+      const quoteAgeSeconds = Number.isFinite(parsedQuoteTime)
+        ? Math.max(0, Math.floor((Date.now() - parsedQuoteTime) / 1000))
+        : null;
+      data = {
+        ...body,
+        quoteAgeSeconds: quoteAgeSeconds === null
+          ? (Number.isFinite(Number(body.quoteAgeSeconds)) ? Number(body.quoteAgeSeconds) : null)
+          : quoteAgeSeconds,
+        stale: body.stale === true || (quoteAgeSeconds !== null && quoteAgeSeconds > 300),
+        quoteTimestampValid: Number.isFinite(parsedQuoteTime)
+      };
+    }
+
     return res.status(200).json({
       ok: true,
       source: "biquote / MT5 feed (indicative, not broker execution price)",
       type,
       symbol,
-      data: body,
-      fetchedAt: new Date().toISOString()
+      data,
+      fetchedAt
     });
   } catch (error) {
     return res.status(502).json({ ok: false, error: "Could not reach public market data provider" });
