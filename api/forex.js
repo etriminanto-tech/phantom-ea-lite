@@ -52,6 +52,51 @@ export default async function handler(req, res) {
 
     const fetchedAt = new Date().toISOString();
     let data = body;
+    if (type === "kline") {
+      const seenTimes = new Set();
+      const validBars = [];
+      let rejectedBars = 0;
+      let duplicateBars = 0;
+      for (const bar of body.bars) {
+        if (!bar || typeof bar !== "object") {
+          rejectedBars++;
+          continue;
+        }
+        const time = Date.parse(bar.openTime);
+        const open = Number(bar.open);
+        const high = Number(bar.high);
+        const low = Number(bar.low);
+        const close = Number(bar.close);
+        const valid = Number.isFinite(time) &&
+          [open, high, low, close].every(Number.isFinite) &&
+          open > 0 && high > 0 && low > 0 && close > 0 &&
+          high >= Math.max(open, close, low) &&
+          low <= Math.min(open, close, high);
+        if (!valid) {
+          rejectedBars++;
+          continue;
+        }
+        if (seenTimes.has(time)) {
+          duplicateBars++;
+          continue;
+        }
+        seenTimes.add(time);
+        validBars.push(bar);
+      }
+      if (validBars.length === 0) {
+        return res.status(502).json({ ok: false, error: "No valid candle data received" });
+      }
+      data = {
+        ...body,
+        bars: validBars,
+        quality: {
+          received: body.bars.length,
+          accepted: validBars.length,
+          rejected: rejectedBars,
+          duplicates: duplicateBars
+        }
+      };
+    }
     if (type === "ticker") {
       const quoteTimestamp = body.timestamp || body.time || body.lastQuoteAt;
       const parsedQuoteTime = quoteTimestamp ? Date.parse(quoteTimestamp) : NaN;
