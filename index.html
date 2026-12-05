@@ -538,7 +538,7 @@ async function loadFxMarket(){
   });
   $('fx-candle-wrap').style.display=closed.length?'block':'none';
   // Hitung indikator hanya dari candle tertutup yang tersedia.
-  const ordered=b.filter(x=>x.isOpen!==true).slice().sort((a,z)=>Number(a.openTime)-Number(z.openTime));
+  const ordered=b.filter(x=>x.isOpen!==true).slice().sort((a,z)=>Date.parse(a.openTime)-Date.parse(z.openTime));
   const closes=ordered.map(x=>Number(x.close)),highs=ordered.map(x=>Number(x.high)),lows=ordered.map(x=>Number(x.low));
   const ema=(values,p)=>{const out=Array(values.length).fill(null);if(values.length<p)return out;const k=2/(p+1);let v=values.slice(0,p).reduce((a,x)=>a+x,0)/p;out[p-1]=v;for(let i=p;i<values.length;i++){v=values[i]*k+v*(1-k);out[i]=v}return out};
   const e9=ema(closes,9),e21=ema(closes,21),e50=ema(closes,50),e200=ema(closes,200),e12=ema(closes,12),e26=ema(closes,26);
