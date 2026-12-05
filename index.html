@@ -519,7 +519,11 @@ async function loadFxMarket(){
    $('fx-candles').append(tr);
   });
   $('fx-candle-wrap').style.display=closed.length?'block':'none';
-  status.textContent='Berhasil • '+symbol+' • '+interval+' • '+closed.length+' candle tertutup • sumber: '+(q.source||'MT5 feed')+' • '+new Date(q.time||tick.fetchedAt).toLocaleString('id-ID')+'. Candle terbuka tidak digunakan.';
+  const quoteTime=q.timestamp?new Date(q.timestamp):new Date(tick.fetchedAt);
+  const age=Number(q.quoteAgeSeconds||0),stale=q.stale===true||age>300,closedMarket=q.marketState==='closed';
+  const freshness=closedMarket?'PASAR TUTUP • kutipan terakhir':(stale?'DATA LAMA • bukan harga live':'DATA TERBARU');
+  status.textContent=freshness+' • '+symbol+' • '+interval+' • '+closed.length+' candle tertutup • sumber: '+(q.source||'MT5 feed')+' • waktu quote '+quoteTime.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})+' WITA'+(Number.isFinite(age)?' • usia data '+Math.round(age/60)+' menit':'')+'. Candle terbuka tidak digunakan.';
+  status.className=(closedMarket||stale)?'note negative':'note positive';
  }catch(error){status.textContent='Data Forex/Gold gagal dimuat: '+error.message;status.className='note negative'}
  finally{btn.disabled=false}
 }
