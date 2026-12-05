@@ -527,7 +527,7 @@ async function loadFxMarket(){
   $('fx-bid').textContent=Number(q.bid).toLocaleString('en-US',{maximumFractionDigits:5});
   $('fx-ask').textContent=Number(q.ask).toLocaleString('en-US',{maximumFractionDigits:5});
   $('fx-spread').textContent=(Number(q.ask)-Number(q.bid)).toLocaleString('en-US',{maximumFractionDigits:5});
-  const closed=b.filter(x=>x.isOpen!==true).slice(-10).reverse();
+  const closed=b.filter(x=>x.isOpen!==true).slice().sort((a,z)=>Date.parse(a.openTime)-Date.parse(z.openTime)).slice(-10).reverse();
   $('fx-candles').replaceChildren();
   closed.forEach(c=>{
    const tr=document.createElement('tr');
