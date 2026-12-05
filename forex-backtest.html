@@ -47,6 +47,6 @@ $('history').innerHTML=records.slice(-20).reverse().map(t=>'<tr><td>'+new Date(t
 $('caveat').textContent='Simulasi '+symbol+' '+interval+' • '+new Date(bars[0].time).toLocaleString('id-ID')+' sampai '+new Date(bars.at(-1).time).toLocaleString('id-ID')+'. '+records.length+' posisi. Risiko dihitung memakai faktor nilai virtual '+valueFactor+' USD/unit untuk gerak harga 1.0. Tidak memodelkan spesifikasi lot, swap, margin, likuiditas, gap, atau eksekusi broker. Candle historis terbatas pada feed penyedia; hasil ini bukan bukti strategi menguntungkan.';
 status.textContent='Backtest selesai • '+bars.length+' candle tertutup tervalidasi • '+records.length+' posisi simulasi.';status.className='note';
 }catch(e){status.textContent='Backtest gagal: '+e.message;status.className='note negative'}finally{btn.disabled=false}}
-$('run').addEventListener('click',run);
+setSpreadDefault();\n$('run').addEventListener('click',run);
 })();
 </script></body></html>
