@@ -100,16 +100,22 @@ export default async function handler(req, res) {
     if (type === "ticker") {
       const quoteTimestamp = body.timestamp || body.time || body.lastQuoteAt;
       const parsedQuoteTime = quoteTimestamp ? Date.parse(quoteTimestamp) : NaN;
-      const quoteAgeSeconds = Number.isFinite(parsedQuoteTime)
-        ? Math.max(0, Math.floor((Date.now() - parsedQuoteTime) / 1000))
-        : null;
+      const timestampValid = Number.isFinite(parsedQuoteTime);
+      const providerAge = Number(body.quoteAgeSeconds);
+      const providerAgeValid = body.quoteAgeSeconds !== undefined &&
+        body.quoteAgeSeconds !== null && Number.isFinite(providerAge) && providerAge >= 0;
+      const futureTimestamp = timestampValid && parsedQuoteTime > Date.now() + 60000;
+      const quoteAgeSeconds = timestampValid
+        ? (futureTimestamp ? null : Math.floor((Date.now() - parsedQuoteTime) / 1000))
+        : (providerAgeValid ? Math.floor(providerAge) : null);
+      const freshnessUnknown = quoteAgeSeconds === null;
+      const marketClosed = String(body.marketState || "").toLowerCase() === "closed";
       data = {
         ...body,
-        quoteAgeSeconds: quoteAgeSeconds === null
-          ? (Number.isFinite(Number(body.quoteAgeSeconds)) ? Number(body.quoteAgeSeconds) : null)
-          : quoteAgeSeconds,
-        stale: body.stale === true || (quoteAgeSeconds !== null && quoteAgeSeconds > 300),
-        quoteTimestampValid: Number.isFinite(parsedQuoteTime)
+        quoteAgeSeconds,
+        stale: body.stale === true || freshnessUnknown || futureTimestamp ||
+          marketClosed || quoteAgeSeconds > 300,
+        quoteTimestampValid: timestampValid && !futureTimestamp
       };
     }
 
