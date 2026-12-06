@@ -107,11 +107,6 @@ async function run(){
 window.__phantomTrainML=run;\ndocument.addEventListener('DOMContentLoaded',()=>{
  if(!$('ml-train'))return;
  $('ml-train').addEventListener('click',run);
- const command=$('assistant-command');
- if(command){const go=()=>{if(/latih.*(ai|ml|model)|uji.*(ai|ml|model)|machine learning|belajar.*pasar/.test(command.value.toLowerCase()))run()};
-  const old=$('run-command');if(old)old.addEventListener('click',go);
-  command.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
- }
  const saved=(()=>{try{return JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null')}catch(e){return null}})();
  if(saved&&saved.version===1)status('Model lokal terakhir dilatih '+new Date(saved.trainedAt).toLocaleString('id-ID')+'. Tekan Latih & Uji ML untuk memperbarui evaluasi.');
 });
