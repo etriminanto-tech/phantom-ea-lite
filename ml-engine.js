@@ -1,0 +1,118 @@
+(()=> {
+'use strict';
+const $=id=>document.getElementById(id);
+const panel=()=>document.getElementById('ml-engine-panel');
+const status=msg=>{const e=$('ml-status');if(e)e.textContent=msg};
+const fmt=(n,d=2)=>Number(n).toFixed(d);
+function ema(a,p){if(a.length<p)return null;let v=a.slice(0,p).reduce((x,y)=>x+y,0)/p,k=2/(p+1);for(let i=p;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
+function rsi(a,p=14){if(a.length<=p)return 50;let g=0,l=0;for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d)}g/=p;l/=p;for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(p-1)+Math.max(0,d))/p;l=(l*(p-1)+Math.max(0,-d))/p}return l===0?100:100-100/(1+g/l)}
+function features(bars,i){
+ const c=bars.slice(0,i+1).map(x=>x.close),cur=c.at(-1),e9=ema(c,9),e21=ema(c,21),e50=ema(c,50),e200=ema(c,200);
+ if([e9,e21,e50,e200].some(x=>x===null))return null;
+ const rr=rsi(c),ret=(p)=>c.length>p?cur/c[c.length-1-p]-1:0;
+ const m12=ema(c,12),m26=ema(c,26),prev=c.slice(0,-1),pm=ema(prev,12)-ema(prev,26);
+ const macd=m12-m26;
+ const win=bars.slice(Math.max(0,i-19),i+1),hi=Math.max(...win.map(x=>x.high)),lo=Math.min(...win.map(x=>x.low));
+ const tr=[];for(let j=Math.max(1,i-13);j<=i;j++){const p=bars[j-1].close,x=bars[j];tr.push(Math.max(x.high-x.low,Math.abs(x.high-p),Math.abs(x.low-p)))}
+ const atr=tr.reduce((a,b)=>a+b,0)/Math.max(1,tr.length);
+ const vol=[];for(let j=Math.max(1,i-19);j<=i;j++)vol.push(bars[j].close/bars[j-1].close-1);
+ const mean=vol.reduce((a,b)=>a+b,0)/Math.max(1,vol.length);
+ const sd=Math.sqrt(vol.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(1,vol.length));
+ return [ret(1),ret(4),ret(12),(e9/e21)-1,(e50/e200)-1,(cur/e200)-1,(rr-50)/50,(macd-pm)/cur,macd/cur,atr/cur,(cur-lo)/Math.max(1e-12,hi-lo),sd];
+}
+async function getBars(){
+ const target=5000,all=[],seen=new Set();let endTime=null,pages=0;
+ while(all.length<target&&pages<28){
+  const p=new URLSearchParams({type:'kline',symbol:'BTCUSDT',interval:'15m',limit:'200'});if(endTime)p.set('endTime',String(endTime));
+  const res=await fetch('/api/market?'+p.toString(),{cache:'no-store'});if(!res.ok)throw Error('API candle HTTP '+res.status);
+  const j=await res.json();if(!j.ok||!Array.isArray(j.data))throw Error(j.error||'Format data candle salah');
+  const page=j.data.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)}))
+   .filter(x=>Number.isFinite(x.time)&&x.time>0&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))
+   .sort((a,b)=>a.time-b.time);
+  if(!page.length)break;
+  for(const x of page)if(!seen.has(x.time)){seen.add(x.time);all.push(x)}
+  all.sort((a,b)=>a.time-b.time);pages++;
+  const oldest=page[0].time;if(all.length>=target||page.length<200||!Number.isFinite(oldest))break;
+  endTime=oldest-1;
+  status('Mengunduh data historis: '+Math.min(all.length,target)+' / '+target+' candle…');
+ }
+ return all.slice(-target);
+}
+function sigmoid(z){if(z>30)return 1;if(z< -30)return 0;return 1/(1+Math.exp(-z))}
+function train(samples){
+ const n=samples.length,dim=samples[0].x.length,split=Math.floor(n*.75);
+ if(split<150||n-split<50)throw Error('Data berlabel terlalu sedikit untuk pemisahan latih/uji yang layak.');
+ const mean=Array(dim).fill(0),sd=Array(dim).fill(0);
+ for(let i=0;i<split;i++)for(let k=0;k<dim;k++)mean[k]+=samples[i].x[k]/split;
+ for(let i=0;i<split;i++)for(let k=0;k<dim;k++)sd[k]+=(samples[i].x[k]-mean[k])**2/split;
+ for(let k=0;k<dim;k++)sd[k]=Math.sqrt(sd[k])||1;
+ const norm=x=>x.map((v,k)=>(v-mean[k])/sd[k]);
+ const data=samples.map(s=>({x:norm(s.x),y:s.y}));
+ const trainSet=data.slice(0,split),testSet=data.slice(split);
+ let w=Array(dim).fill(0),b=0;const epochs=450,lr=.035,lambda=.001;
+ for(let ep=0;ep<epochs;ep++){
+  const gw=Array(dim).fill(0);let gb=0;
+  for(const row of trainSet){const err=sigmoid(w.reduce((z,v,k)=>z+v*row.x[k],b))-row.y;gb+=err;for(let k=0;k<dim;k++)gw[k]+=err*row.x[k]}
+  b-=lr*gb/trainSet.length;
+  for(let k=0;k<dim;k++)w[k]-=lr*(gw[k]/trainSet.length+lambda*w[k]);
+ }
+ const prob=x=>sigmoid(w.reduce((z,v,k)=>z+v*norm(x)[k],b));
+ let tp=0,tn=0,fp=0,fn=0,correct=0,loss=0;
+ for(const row of testSet){const p=prob(samples[split+testSet.indexOf(row)].x),pred=p>=.5?1:0;if(pred===row.y)correct++;if(pred&&row.y)tp++;else if(pred&&!row.y)fp++;else if(!pred&&row.y)fn++;else tn++;loss+=-(row.y*Math.log(Math.max(p,1e-9))+(1-row.y)*Math.log(Math.max(1-p,1e-9)))}
+ let equity=1,peak=1,maxDD=0,trades=0,wins=0;const fee=.0016;
+ for(let j=0;j<testSet.length;j++){
+  const row=samples[split+j],p=prob(row.x);if(p<.58&&p>.42)continue;
+  const entry=barsForSimulation[row.i+1]?.open,exit=barsForSimulation[row.i+5]?.close;
+  if(!(entry>0&&exit>0))continue;
+  const gross=(p>=.58?exit/entry-1:entry/exit-1),net=gross-fee;
+  equity*=Math.max(.01,1+net);peak=Math.max(peak,equity);maxDD=Math.max(maxDD,(peak-equity)/peak);trades++;if(net>0)wins++;
+ }
+ return {w,b,mean,sd,split,n,accuracy:correct/testSet.length,precision:tp/(tp+fp||1),recall:tp/(tp+fn||1),balancedAccuracy:((tp/(tp+fn||1))+(tn/(tn+fp||1)))/2,logLoss:loss/testSet.length,tp,tn,fp,fn,trades,winRate:trades?wins/trades:0,netReturn:equity-1,maxDD,threshold:.58,fee};
+}
+let barsForSimulation=[];
+async function run(){
+ const btn=$('ml-train');if(!btn)return;btn.disabled=true;
+ try{
+  status('Mengunduh candle BTCUSDT 15m…');
+  const bars=await getBars();barsForSimulation=bars;
+  if(bars.length<600)throw Error('Hanya tersedia '+bars.length+' candle. Diperlukan minimal 600.');
+  const samples=[],horizon=4,threshold=.0015;
+  for(let i=205;i<bars.length-horizon-1;i++){
+   const x=features(bars,i);if(!x)continue;
+   const future=bars[i+horizon].close/bars[i].close-1;
+   if(future>=threshold)samples.push({x,y:1,i});
+   else if(future<=-threshold)samples.push({x,y:0,i});
+  }
+  if(samples.length<250)throw Error('Label arah valid hanya '+samples.length+'. Tambahkan data historis atau coba lagi nanti.');
+  status('Melatih logistic regression dan menguji data kronologis yang tidak dipakai saat pelatihan…');
+  const model=train(samples);
+  const latest=features(bars,bars.length-2);
+  if(!latest)throw Error('Fitur candle terbaru tidak tersedia.');
+  const z=model.w.reduce((a,v,k)=>a+v*((latest[k]-model.mean[k])/model.sd[k]),model.b);
+  const p=sigmoid(z),signal=p>=model.threshold?'BUY (simulasi)':p<=1-model.threshold?'SELL (simulasi)':'NO TRADE';
+  const saved={version:1,trainedAt:new Date().toISOString(),weights:model.w,bias:model.b,mean:model.mean,sd:model.sd,threshold:model.threshold,features:12};
+  try{localStorage.setItem('phantom-ml-model-v1',JSON.stringify(saved))}catch(e){}
+  $('ml-samples').textContent=model.n.toLocaleString('id-ID');
+  $('ml-accuracy').textContent=fmt(model.balancedAccuracy*100,1)+'%';
+  $('ml-trades').textContent=model.trades+' · win '+fmt(model.winRate*100,1)+'%';
+  $('ml-return').textContent=(model.netReturn>=0?'+':'')+fmt(model.netReturn*100,2)+'%';
+  $('ml-drawdown').textContent=fmt(model.maxDD*100,2)+'%';
+  $('ml-signal').textContent=signal+' · skor naik '+fmt(p*100,1)+'%';
+  $('ml-signal').className='note '+(signal.startsWith('BUY')?'positive':signal.startsWith('SELL')?'negative':'');
+  $('ml-report').textContent='Walk-forward kronologis: '+Math.round(model.split/model.n*100)+'% data latih, '+Math.round((model.n-model.split)/model.n*100)+'% data uji out-of-sample. Balanced accuracy '+fmt(model.balancedAccuracy*100,1)+'%; precision '+fmt(model.precision*100,1)+'%; recall '+fmt(model.recall*100,1)+'%; log-loss '+fmt(model.logLoss,3)+'. Uji simulasi memakai sinyal probabilitas ≥58% atau ≤42%, entry candle berikutnya, exit 4 candle kemudian, biaya round-trip asumsi 0,16%.';
+  status('Pelatihan dan pengujian selesai. Model disimpan lokal di perangkat ini. Waktu: '+new Date().toLocaleString('id-ID')+'.');
+ }catch(e){status('Pelatihan gagal: '+e.message)}
+ finally{btn.disabled=false}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ if(!$('ml-train'))return;
+ $('ml-train').addEventListener('click',run);
+ const command=$('assistant-command');
+ if(command){const go=()=>{if(/latih.*(ai|ml|model)|uji.*(ai|ml|model)|machine learning|belajar.*pasar/.test(command.value.toLowerCase()))run()};
+  const old=$('run-command');if(old)old.addEventListener('click',go);
+  command.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+ }
+ const saved=(()=>{try{return JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null')}catch(e){return null}})();
+ if(saved&&saved.version===1)status('Model lokal terakhir dilatih '+new Date(saved.trainedAt).toLocaleString('id-ID')+'. Tekan Latih & Uji ML untuk memperbarui evaluasi.');
+});
+})();
