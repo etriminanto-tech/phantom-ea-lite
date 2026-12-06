@@ -57,6 +57,8 @@ export default async function handler(req, res) {
       const validBars = [];
       let rejectedBars = 0;
       let duplicateBars = 0;
+      let openBars = 0;
+      let futureBars = 0;
       for (const bar of body.bars) {
         if (!bar || typeof bar !== "object") {
           rejectedBars++;
@@ -76,6 +78,14 @@ export default async function handler(req, res) {
           rejectedBars++;
           continue;
         }
+        if (time > Date.now() + 60000) {
+          futureBars++;
+          continue;
+        }
+        if (bar.isOpen === true) {
+          openBars++;
+          continue;
+        }
         if (seenTimes.has(time)) {
           duplicateBars++;
           continue;
@@ -93,7 +103,9 @@ export default async function handler(req, res) {
           received: body.bars.length,
           accepted: validBars.length,
           rejected: rejectedBars,
-          duplicates: duplicateBars
+          duplicates: duplicateBars,
+          openBars,
+          futureBars
         }
       };
     }
