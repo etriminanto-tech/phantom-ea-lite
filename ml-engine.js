@@ -104,6 +104,15 @@ async function run(){
  }catch(e){status('Pelatihan gagal: '+e.message)}
  finally{btn.disabled=false}
 }
+function predictFromBars(raw){
+ try{const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');if(!m||m.version!==1)return {ready:false};
+ const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(x=>[x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time);
+ const x=features(bars,bars.length-2);if(!x)return {ready:false};
+ const z=m.weights.reduce((a,v,k)=>a+v*((x[k]-m.mean[k])/m.sd[k]),m.bias),p=sigmoid(z);
+ return {ready:true,probability:p,signal:p>=m.threshold?'BUY':p<=1-m.threshold?'SELL':'NO TRADE'};
+ }catch(e){return {ready:false}}
+}
+window.__phantomMLPredict=predictFromBars;
 window.__phantomTrainML=run;\ndocument.addEventListener('DOMContentLoaded',()=>{
  if(!$('ml-train'))return;
  $('ml-train').addEventListener('click',run);
