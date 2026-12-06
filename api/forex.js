@@ -59,6 +59,7 @@ export default async function handler(req, res) {
       let duplicateBars = 0;
       let openBars = 0;
       let futureBars = 0;
+      let unknownStatusBars = 0;
       for (const bar of body.bars) {
         if (!bar || typeof bar !== "object") {
           rejectedBars++;
@@ -82,7 +83,13 @@ export default async function handler(req, res) {
           futureBars++;
           continue;
         }
-        if (bar.isOpen === true) {
+        // Fail closed: never infer that a candle is closed when the provider
+        // omits or corrupts its open/closed flag.
+        if (typeof bar.isOpen !== "boolean") {
+          unknownStatusBars++;
+          continue;
+        }
+        if (bar.isOpen) {
           openBars++;
           continue;
         }
@@ -94,7 +101,7 @@ export default async function handler(req, res) {
         validBars.push(bar);
       }
       if (validBars.length === 0) {
-        return res.status(502).json({ ok: false, error: "No valid candle data received" });
+        return res.status(502).json({ ok: false, error: "No candles with valid OHLC and explicit closed status received" });
       }
       data = {
         ...body,
@@ -105,7 +112,8 @@ export default async function handler(req, res) {
           rejected: rejectedBars,
           duplicates: duplicateBars,
           openBars,
-          futureBars
+          futureBars,
+          unknownStatusBars
         }
       };
     }
