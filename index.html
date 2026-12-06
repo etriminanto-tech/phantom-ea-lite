@@ -174,6 +174,12 @@ a{color:#8ebaff}
  <h2>Sinyal strategi otomatis (simulasi)</h2>
  <div class="row"><div class="field"><label>Keputusan</label><strong id="auto-signal" class="muted">Menunggu analisis</strong></div><div class="field"><label>Konfirmasi</label><strong id="signal-count">0/3 kondisi</strong></div></div>
  <p class="note" id="signal-reason">Tekan Ambil candle & hitung EMA untuk mengevaluasi aturan.</p>
+ <div class="card" style="margin-top:12px;background:#101d30;border-color:#806b3c">
+  <h2>AI Trading Engine · Explainable Decision Engine</h2>
+  <div class="row"><div class="field"><label>Skor BUY</label><strong id="ai-buy-score">—</strong></div><div class="field"><label>Skor SELL</label><strong id="ai-sell-score">—</strong></div><div class="field"><label>Keyakinan keputusan</label><strong id="ai-confidence">—</strong></div></div>
+  <p class="note" id="ai-decision">Menunggu data candle tertutup untuk evaluasi.</p>
+  <p class="note" id="ai-explanation">Mesin memakai pembobotan indikator yang transparan. Ini bukan model machine learning yang dilatih dan bukan jaminan hasil trading.</p>
+ </div>
  <p class="note">Aturan sinyal cepat: EMA 9/21, RSI 50–70 atau 30–50, dan MACD/Signal. EMA 50/200 menjadi filter tren terpisah; support/resistance dihitung dari 20 candle terakhir. Selain itu NO TRADE. Sinyal hanya evaluasi candle tertutup, bukan order.</p>
 </div>
 <div class="buttons"><button class="primary" id="load-ema">Ambil candle & hitung EMA</button></div>
@@ -341,11 +347,28 @@ let momentum='Netral';let momentumClass='muted';if(rsiValue>=70){momentum='RSI t
 const buyChecks=[e9[last]>e21[last],rsiValue>50&&rsiValue<70,macdLine>macdSignal];
 const sellChecks=[e9[last]<e21[last],rsiValue<50&&rsiValue>30,macdLine<macdSignal];
 const buyCount=buyChecks.filter(Boolean).length,sellCount=sellChecks.filter(Boolean).length;
-let decision='NO TRADE',decisionClass='muted',reason='';
-if(buyCount===3){decision='BUY (SIMULASI)';decisionClass='positive';reason='Semua kondisi BUY terpenuhi: EMA bullish, RSI di zona 50–70, dan MACD di atas Signal.'}
-else if(sellCount===3){decision='SELL (SIMULASI)';decisionClass='negative';reason='Semua kondisi SELL terpenuhi: EMA bearish, RSI di zona 30–50, dan MACD di bawah Signal.'}
-else{reason='Belum ada keselarasan penuh. BUY '+buyCount+'/3 kondisi; SELL '+sellCount+'/3 kondisi. Tunggu candle tertutup berikutnya.'}
-$('auto-signal').textContent=decision;$('auto-signal').className=decisionClass;$('signal-count').textContent=Math.max(buyCount,sellCount)+'/3 kondisi';$('signal-reason').textContent=reason;window.__phantomAnalysis={signal:buyCount===3?'BUY':sellCount===3?'SELL':'NO TRADE',price:closes[last],candleTime:Number(candles[last].time),high:Number(candles[last].high),low:Number(candles[last].low),close:Number(candles[last].close),atr:(()=>{let sum=0;for(let j=Math.max(1,closes.length-14);j<closes.length;j++){const prevClose=closes[j-1];sum+=Math.max(Number(candles[j].high)-Number(candles[j].low),Math.abs(Number(candles[j].high)-prevClose),Math.abs(Number(candles[j].low)-prevClose))}return sum/Math.min(14,closes.length-1)})()};
+// Explainable weighted decision engine. Scores are heuristic, not ML probabilities.
+const weights={trend:25,ema:20,rsi:15,macd:20,price:10,structure:10};
+let buyScore=0,sellScore=0;const evidence=[];
+if(longTrend){buyScore+=weights.trend;evidence.push('tren EMA50/200 bullish')}else if(shortTrend){sellScore+=weights.trend;evidence.push('tren EMA50/200 bearish')}else evidence.push('tren utama campuran');
+if(e9[last]>e21[last]){buyScore+=weights.ema;evidence.push('EMA9 di atas EMA21')}else if(e9[last]<e21[last]){sellScore+=weights.ema;evidence.push('EMA9 di bawah EMA21')}
+if(rsiValue>50&&rsiValue<70){buyScore+=weights.rsi;evidence.push('RSI mendukung momentum beli')}else if(rsiValue<50&&rsiValue>30){sellScore+=weights.rsi;evidence.push('RSI mendukung momentum jual')}
+if(macdLine>macdSignal){buyScore+=weights.macd;evidence.push('MACD di atas signal')}else if(macdLine<macdSignal){sellScore+=weights.macd;evidence.push('MACD di bawah signal')}
+if(closes[last]>e200[last])buyScore+=weights.price;else if(closes[last]<e200[last])sellScore+=weights.price;
+const range=resistance-support,nearResistance=range>0&&(resistance-closes[last])/range<0.12,nearSupport=range>0&&(closes[last]-support)/range<0.12;
+if(nearSupport&& !nearResistance)buyScore+=weights.structure;else if(nearResistance&&!nearSupport)sellScore+=weights.structure;
+const lead=Math.abs(buyScore-sellScore),bestScore=Math.max(buyScore,sellScore);
+const engineSignal=bestScore>=75&&lead>=20&&((buyScore>sellScore&&longTrend)||(sellScore>buyScore&&shortTrend))?(buyScore>sellScore?'BUY':'SELL'):'NO TRADE';
+const confidence=engineSignal==='NO TRADE'?bestScore:bestScore;
+$('ai-buy-score').textContent=buyScore+'/100';$('ai-sell-score').textContent=sellScore+'/100';$('ai-confidence').textContent=confidence+'% (skor heuristik)';
+$('ai-decision').textContent=engineSignal==='NO TRADE'?'AI Engine: NO TRADE — ambang skor, selisih, atau filter tren belum terpenuhi.':'AI Engine: '+engineSignal+' SIMULASI — skor '+confidence+'/100, selisih '+lead+' poin.';
+$('ai-decision').className='note '+(engineSignal==='BUY'?'positive':engineSignal==='SELL'?'negative':'muted');
+$('ai-explanation').textContent='Faktor: '+(evidence.join('; ')||'belum ada faktor dominan')+'. Skor BUY '+buyScore+', SELL '+sellScore+'. Bobot: tren 25, EMA 20, RSI 15, MACD 20, posisi harga 10, struktur 10. Skor bukan probabilitas statistik.';
+let decision='NO TRADE',decisionClass='muted',reason='AI Engine menahan sinyal karena konfirmasi belum cukup.';
+if(engineSignal==='BUY'){decision='BUY (SIMULASI)';decisionClass='positive';reason='AI Engine memilih BUY berdasarkan skor berbobot, dominasi arah, dan filter tren bullish.'}
+else if(engineSignal==='SELL'){decision='SELL (SIMULASI)';decisionClass='negative';reason='AI Engine memilih SELL berdasarkan skor berbobot, dominasi arah, dan filter tren bearish.'}
+$('auto-signal').textContent=decision;$('auto-signal').className=decisionClass;$('signal-count').textContent=bestScore+'/100 skor';$('signal-reason').textContent=reason;
+window.__phantomAnalysis={signal:engineSignal,score:confidence,buyScore,sellScore,price:closes[last],candleTime:Number(candles[last].time),high:Number(candles[last].high),low:Number(candles[last].low),close:Number(candles[last].close),atr:(()=>{let sum=0;for(let j=Math.max(1,closes.length-14);j<closes.length;j++){const prevClose=closes[j-1];sum+=Math.max(Number(candles[j].high)-Number(candles[j].low),Math.abs(Number(candles[j].high)-prevClose),Math.abs(Number(candles[j].low)-prevClose))}return sum/Math.min(14,closes.length-1)})()};
 let label='Netral';let cls='muted';if(e9[prev]<=e21[prev]&&e9[last]>e21[last]){label='Persilangan bullish (EMA 9 naik di atas EMA 21)';cls='positive'}else if(e9[prev]>=e21[prev]&&e9[last]<e21[last]){label='Persilangan bearish (EMA 9 turun di bawah EMA 21)';cls='negative'}else if(e9[last]>e21[last]){label='Bullish — EMA 9 di atas EMA 21';cls='positive'}else if(e9[last]<e21[last]){label='Bearish — EMA 9 di bawah EMA 21';cls='negative'}$('ema9').textContent=e9[last].toLocaleString('en-US',{maximumFractionDigits:4});$('ema21').textContent=e21[last].toLocaleString('en-US',{maximumFractionDigits:4});sig.textContent=label;sig.className=cls;$('candle-count').textContent=candles.length+' candle';time.textContent='Sumber: '+'Bitunix Futures public API'+' • Candle terakhir ditutup: '+new Date(Number(candles[last].time)).toLocaleString('id-ID')+' • '+new Date().toLocaleString('id-ID')}catch(e){sig.textContent='Analisis belum berhasil';sig.className='negative';time.textContent='Gagal mengambil candle: '+e.message}finally{btn.disabled=false}}
 
 $('load-ema').onclick=loadEma;
