@@ -524,7 +524,10 @@ async function loadFxMarket(){
   if(!tickRes.ok||!barsRes.ok)throw new Error('HTTP '+(!tickRes.ok?tickRes.status:barsRes.status));
   const tick=await tickRes.json(),bars=await barsRes.json();
   if(!tick.ok||!bars.ok)throw new Error(tick.error||bars.error||'Respons data tidak valid');
-  const q=tick.data,b=bars.data.bars;
+  const q=tick.data,b=bars.data.bars,quality=bars.data.quality;
+  const qualityKnown=quality&&[quality.received,quality.accepted,quality.rejected,quality.duplicates,quality.openBars,quality.futureBars].every(x=>Number.isInteger(x)&&x>=0);
+  const qualityIssues=qualityKnown?quality.rejected+quality.duplicates+quality.openBars+quality.futureBars:Infinity;
+  const qualityBlocked=!qualityKnown||qualityIssues>3;
   $('fx-bid').textContent=Number(q.bid).toLocaleString('en-US',{maximumFractionDigits:5});
   $('fx-ask').textContent=Number(q.ask).toLocaleString('en-US',{maximumFractionDigits:5});
   $('fx-spread').textContent=(Number(q.ask)-Number(q.bid)).toLocaleString('en-US',{maximumFractionDigits:5});
@@ -559,16 +562,16 @@ async function loadFxMarket(){
   const quoteTime=Number.isFinite(parsedQuoteTime)?new Date(parsedQuoteTime):null;
   // Fail closed: an unknown quote age must never be treated as a fresh/live quote.
   const stale=q.stale===true||age===null||age>300,closedMarket=String(q.marketState||'').toLowerCase()==='closed';
-  const ready=ordered.length>=200&&rsi!==null&&m!==null&&ms!==null&&!stale&&!closedMarket;
-  let count=0,signalText=(stale||closedMarket)?'DATA LAMA / PASAR TUTUP • NO TRADE':'DATA BELUM CUKUP • NO TRADE',signalClass='muted';
+  const ready=ordered.length>=200&&rsi!==null&&m!==null&&ms!==null&&!stale&&!closedMarket&&!qualityBlocked;
+  let count=0,signalText=qualityBlocked?'KUALITAS CANDLE BERMASALAH • NO TRADE':((stale||closedMarket)?'DATA LAMA / PASAR TUTUP • NO TRADE':'DATA BELUM CUKUP • NO TRADE'),signalClass='muted';
   if(ready){const bull=a9>a21&&rsi>50&&rsi<70&&m>ms&&a50>a200&&closes.at(-1)>a200;const bear=a9<a21&&rsi<50&&rsi>30&&m<ms&&a50<a200&&closes.at(-1)<a200;
    count=bull?3:bear?3:0;signalText=bull?'KONDISI BUY (SIMULASI)':bear?'KONDISI SELL (SIMULASI)':'NO TRADE • KONFIRMASI TIDAK LENGKAP';signalClass=bull||bear?'positive':'muted';
   }
   $('fx-signal').textContent=signalText;$('fx-signal').className=signalClass;$('fx-confirm').textContent=count+'/3';
-  const dataReady=ordered.length+' candle tertutup • EMA200 '+(a200===null?'belum tersedia':'tersedia')+'. Sinyal hanya evaluasi teknis; bukan rekomendasi atau order.';
+  const dataReady=ordered.length+' candle tertutup • EMA200 '+(a200===null?'belum tersedia':'tersedia')+' • kualitas '+(qualityKnown?(qualityBlocked?'DITAHAN':'BAIK')+' (ditolak '+quality.rejected+', duplikat '+quality.duplicates+', terbuka '+quality.openBars+', masa depan '+quality.futureBars+')':'tidak diketahui')+'. Sinyal hanya evaluasi teknis; bukan rekomendasi atau order.';
   $('fx-analysis-note').textContent=dataReady+(stale?' Kutipan harga sudah lama/pasar tutup; jangan gunakan untuk keputusan transaksi.':'');
   const freshness=closedMarket?'PASAR TUTUP • kutipan terakhir':(age===null?'USIA DATA TIDAK DIKETAHUI • NO TRADE':(stale?'DATA LAMA • bukan harga live':'DATA TERBARU'));
-  status.textContent=freshness+' • '+symbol+' • '+interval+' • '+closed.length+' candle tertutup • sumber: '+(q.source||'MT5 feed')+' • waktu quote '+(quoteTime?quoteTime.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})+' WITA':'tidak tersedia')+(age!==null?' • usia data '+Math.round(age/60)+' menit':'')+'. Candle terbuka tidak digunakan.';
+  status.textContent=freshness+' • '+symbol+' • '+interval+' • '+closed.length+' candle tertutup • kualitas '+(qualityKnown?(qualityBlocked?'DITAHAN':'baik')+' ('+quality.accepted+'/'+quality.received+' diterima, '+qualityIssues+' masalah)':'tidak diketahui; sinyal ditahan')+' • sumber: '+(q.source||'MT5 feed')+' • waktu quote '+(quoteTime?quoteTime.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})+' WITA':'tidak tersedia')+(age!==null?' • usia data '+Math.round(age/60)+' menit':'')+'. Candle terbuka tidak digunakan.';
   status.className=(closedMarket||stale)?'note negative':'note positive';
  }catch(error){status.textContent='Data Forex/Gold gagal dimuat: '+error.message;status.className='note negative'}
  finally{btn.disabled=false}
