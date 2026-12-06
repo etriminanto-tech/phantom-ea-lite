@@ -182,6 +182,21 @@ a{color:#8ebaff}
  </div>
  <p class="note">Aturan sinyal cepat: EMA 9/21, RSI 50–70 atau 30–50, dan MACD/Signal. EMA 50/200 menjadi filter tren terpisah; support/resistance dihitung dari 20 candle terakhir. Selain itu NO TRADE. Sinyal hanya evaluasi candle tertutup, bukan order.</p>
 </div>
+<section class="card" id="ml-engine-panel" data-page="strategy">
+<h2>AI Machine Learning · Latih & Uji Otomatis</h2>
+<p class="note">Melatih logistic regression dari candle historis BTCUSDT 15 menit yang diunduh dari API publik. Data dibagi berdasarkan waktu: bagian awal untuk pelatihan, bagian akhir untuk pengujian out-of-sample. Tidak memakai data masa depan untuk melatih prediksi masa lalu.</p>
+<div class="grid">
+ <div class="card metric"><span>Sampel berlabel</span><strong id="ml-samples">—</strong></div>
+ <div class="card metric"><span>Balanced accuracy</span><strong id="ml-accuracy">—</strong></div>
+ <div class="card metric"><span>Simulasi OOS</span><strong id="ml-trades">—</strong></div>
+ <div class="card metric"><span>Return simulasi</span><strong id="ml-return">—</strong></div>
+ <div class="card metric"><span>Drawdown simulasi</span><strong id="ml-drawdown">—</strong></div>
+</div>
+<p class="note" id="ml-signal">Belum ada model yang dilatih.</p>
+<div class="buttons"><button class="primary" id="ml-train" type="button">Latih & Uji ML Sekarang</button></div>
+<p class="note" id="ml-status">Tekan tombol sekali untuk mengunduh data, melatih model, menguji data yang belum pernah dilihat, dan menyimpan model di perangkat.</p>
+<p class="note" id="ml-report">Model ini bukan model siap pakai yang diunduh dari pihak ketiga. Model dilatih ulang dari data pasar yang tersedia; metrik historis tidak menjamin hasil masa depan.</p>
+</section>
 <div class="buttons"><button class="primary" id="load-ema">Ambil candle & hitung EMA</button></div>
 <p class="note" id="ema-time">Menggunakan candle 15 menit yang sudah ditutup dari Bitunix. Analisis informatif untuk simulasi; bukan sinyal terjamin dan tidak mengirim order.</p>
 </section>
@@ -602,4 +617,5 @@ async function loadFxMarket(){
 $('fx-refresh').addEventListener('click',loadFxMarket);
 loadFxMarket();
 })();
-</script></body></html>
+</script><script src="./ml-engine.js" defer></script>
+</body></html>
