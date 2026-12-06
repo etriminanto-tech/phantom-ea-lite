@@ -104,7 +104,7 @@ async function run(){
  }catch(e){status('Pelatihan gagal: '+e.message)}
  finally{btn.disabled=false}
 }
-document.addEventListener('DOMContentLoaded',()=>{
+window.__phantomTrainML=run;\ndocument.addEventListener('DOMContentLoaded',()=>{
  if(!$('ml-train'))return;
  $('ml-train').addEventListener('click',run);
  const command=$('assistant-command');
