@@ -13,7 +13,7 @@ Aplikasi web/PWA berbahasa Indonesia untuk analisis pasar, simulasi trading, pen
 - Pencatatan transaksi simulasi; data lokal tersimpan di browser.
 - Jika pengguna masuk, snapshot pengaturan dan riwayat simulasi disinkronkan ke Supabase `user_app_state` dalam payload JSON. RLS membatasi setiap pengguna pada baris miliknya.
 - Cadangan lokal dapat diekspor dan dipulihkan melalui JSON.
-- Analisis BTCUSDT 15m: EMA 9/21, RSI 14, MACD, EMA 50/200 sebagai filter tren, dan support/resistance dari 20 candle.
+- One-click machine-learning experiment: trains an interpretable logistic-regression classifier on historical BTCUSDT 15m candles, then evaluates chronologically held-out samples and a paper-only test with estimated round-trip costs. The model is saved locally; it is not a pretrained third-party model and does not place orders.\n- Analisis BTCUSDT 15m: EMA 9/21, RSI 14, MACD, EMA 50/200 sebagai filter tren, dan support/resistance dari 20 candle.
 - Backtest historis Bitunix Futures publik, dengan fee, slippage, ATR stop, target berbasis R, dan filter EMA 50/200.
 - Proxy Vercel `/api/market` hanya membaca data publik Bitunix Futures; simbol BTCUSDT/ETHUSDT dan interval yang diizinkan dibatasi di server.
 
