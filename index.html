@@ -422,6 +422,7 @@ async function paperTradeTick(){
 let monitorTimer=null,monitorBusy=false;
 function commandStatus(message,isError=false){const el=$('command-status');el.textContent=message;el.className='note'+(isError?' negative':'')}
 async function runUserCommand(raw){const cmd=String(raw||'').trim().toLowerCase();if(!cmd){commandStatus('Tuliskan perintah terlebih dahulu.',true);return}
+ if(/(latih|uji).*(ai|ml|model)|machine learning|belajar.*pasar/.test(cmd)){showPage('strategy');commandStatus('Memulai pelatihan dan pengujian machine learning…');if(window.__phantomTrainML)await window.__phantomTrainML();else commandStatus('Modul ML belum termuat. Muat ulang aplikasi.',true);return}
  if(/(henti|stop|matikan).*(pantau|monitor)|pantau.*(henti|stop)/.test(cmd)){stopMonitoring();commandStatus('Pemantauan otomatis dihentikan.');return}
  if(/(mulai|aktifkan|nyalakan).*(pantau|monitor)|pantau otomatis/.test(cmd)){startMonitoring();commandStatus('Pemantauan otomatis aktif: harga dan analisis diperbarui setiap 60 detik selama aplikasi terbuka.');return}
  if(/(harga|price|ticker|pasar)/.test(cmd)&&!/(analisis|analisa|sinyal)/.test(cmd)){showPage('market');commandStatus('Mengambil harga BTCUSDT dari Bitunix…');await loadMarket();commandStatus('Permintaan harga selesai. Lihat hasil pada halaman Pasar.');return}
