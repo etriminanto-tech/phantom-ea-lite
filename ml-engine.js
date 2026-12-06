@@ -58,11 +58,11 @@ function train(samples){
  }
  const prob=x=>sigmoid(w.reduce((z,v,k)=>z+v*norm(x)[k],b));
  let tp=0,tn=0,fp=0,fn=0,correct=0,loss=0;
- for(const row of testSet){const p=prob(samples[split+testSet.indexOf(row)].x),pred=p>=.5?1:0;if(pred===row.y)correct++;if(pred&&row.y)tp++;else if(pred&&!row.y)fp++;else if(!pred&&row.y)fn++;else tn++;loss+=-(row.y*Math.log(Math.max(p,1e-9))+(1-row.y)*Math.log(Math.max(1-p,1e-9)))}
+ for(const row of testSet){const p=prob(row.x),pred=p>=.5?1:0;if(pred===row.y)correct++;if(pred&&row.y)tp++;else if(pred&&!row.y)fp++;else if(!pred&&row.y)fn++;else tn++;loss+=-(row.y*Math.log(Math.max(p,1e-9))+(1-row.y)*Math.log(Math.max(1-p,1e-9)))}
  let equity=1,peak=1,maxDD=0,trades=0,wins=0;const fee=.0016;
  for(let j=0;j<testSet.length;j++){
   const row=samples[split+j],p=prob(row.x);if(p<.58&&p>.42)continue;
-  const entry=barsForSimulation[row.i+1]?.open,exit=barsForSimulation[row.i+5]?.close;
+  const entry=barsForSimulation[row.i+1]?.open,exit=barsForSimulation[row.i+4]?.close;
   if(!(entry>0&&exit>0))continue;
   const gross=(p>=.58?exit/entry-1:entry/exit-1),net=gross-fee;
   equity*=Math.max(.01,1+net);peak=Math.max(peak,equity);maxDD=Math.max(maxDD,(peak-equity)/peak);trades++;if(net>0)wins++;
