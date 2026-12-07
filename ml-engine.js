@@ -114,7 +114,8 @@ function predictFromBars(raw){
  }catch(e){return {ready:false}}
 }
 window.__phantomMLPredict=predictFromBars;
-window.__phantomTrainML=run;\ndocument.addEventListener('DOMContentLoaded',()=>{
+window.__phantomTrainML=run;
+document.addEventListener('DOMContentLoaded',()=>{
  if(!$('ml-train'))return;
  $('ml-train').addEventListener('click',run);
  const saved=(()=>{try{return JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null')}catch(e){return null}})();
