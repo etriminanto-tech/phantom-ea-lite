@@ -56,12 +56,13 @@ function train(samples){
   b-=lr*gb/trainSet.length;
   for(let k=0;k<dim;k++)w[k]-=lr*(gw[k]/trainSet.length+lambda*w[k]);
  }
- const prob=x=>sigmoid(w.reduce((z,v,k)=>z+v*norm(x)[k],b));
+ const probRaw=x=>sigmoid(w.reduce((z,v,k)=>z+v*norm(x)[k],b));
+ const probNormalized=x=>sigmoid(w.reduce((z,v,k)=>z+v*x[k],b));
  let tp=0,tn=0,fp=0,fn=0,correct=0,loss=0;
- for(const row of testSet){const p=prob(samples[split+testSet.indexOf(row)].x),pred=p>=.5?1:0;if(pred===row.y)correct++;if(pred&&row.y)tp++;else if(pred&&!row.y)fp++;else if(!pred&&row.y)fn++;else tn++;loss+=-(row.y*Math.log(Math.max(p,1e-9))+(1-row.y)*Math.log(Math.max(1-p,1e-9)))}
+ for(const row of testSet){const p=probNormalized(row.x),pred=p>=.5?1:0;if(pred===row.y)correct++;if(pred&&row.y)tp++;else if(pred&&!row.y)fp++;else if(!pred&&row.y)fn++;else tn++;loss+=-(row.y*Math.log(Math.max(p,1e-9))+(1-row.y)*Math.log(Math.max(1-p,1e-9)))}
  let equity=1,peak=1,maxDD=0,trades=0,wins=0;const fee=.0016;
  for(let j=0;j<testSet.length;j++){
-  const row=samples[split+j],p=prob(row.x);if(p<.58&&p>.42)continue;
+  const row=samples[split+j],p=probRaw(row.x);if(p<.58&&p>.42)continue;
   const entry=barsForSimulation[row.i+1]?.open,exit=barsForSimulation[row.i+5]?.close;
   if(!(entry>0&&exit>0))continue;
   const gross=(p>=.58?exit/entry-1:entry/exit-1),net=gross-fee;
@@ -79,7 +80,7 @@ async function run(){
   const samples=[],horizon=4,threshold=.0015;
   for(let i=205;i<bars.length-horizon-1;i++){
    const x=features(bars,i);if(!x)continue;
-   const future=bars[i+horizon].close/bars[i].close-1;
+   const future=bars[i+horizon+1].close/bars[i+1].open-1;
    if(future>=threshold)samples.push({x,y:1,i});
    else if(future<=-threshold)samples.push({x,y:0,i});
   }
@@ -113,7 +114,8 @@ function predictFromBars(raw){
  }catch(e){return {ready:false}}
 }
 window.__phantomMLPredict=predictFromBars;
-window.__phantomTrainML=run;\ndocument.addEventListener('DOMContentLoaded',()=>{
+window.__phantomTrainML=run;
+document.addEventListener('DOMContentLoaded',()=>{
  if(!$('ml-train'))return;
  $('ml-train').addEventListener('click',run);
  const saved=(()=>{try{return JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null')}catch(e){return null}})();
