@@ -42,13 +42,19 @@ function sigmoid(z){if(z>30)return 1;if(z< -30)return 0;return 1/(1+Math.exp(-z)
 function train(samples){
  const n=samples.length,dim=samples[0].x.length,split=Math.floor(n*.75);
  if(split<150||n-split<50)throw Error('Data berlabel terlalu sedikit untuk pemisahan latih/uji yang layak.');
+ // Purge training labels whose forward exit reaches the first out-of-sample feature index.
+ // Each label uses bars[i+1] through bars[i+5], so require i+5 < testStartIndex.
+ const testRaw=samples.slice(split),testStartIndex=testRaw[0].i;
+ const trainRaw=samples.slice(0,split).filter(s=>s.i+5<testStartIndex);
+ if(trainRaw.length<150||testRaw.length<50)throw Error('Data terlalu sedikit setelah purge horizon untuk pemisahan latih/uji yang bebas kebocoran.');
+ const trainCount=trainRaw.length,testCount=testRaw.length;
  const mean=Array(dim).fill(0),sd=Array(dim).fill(0);
- for(let i=0;i<split;i++)for(let k=0;k<dim;k++)mean[k]+=samples[i].x[k]/split;
- for(let i=0;i<split;i++)for(let k=0;k<dim;k++)sd[k]+=(samples[i].x[k]-mean[k])**2/split;
+ for(const row of trainRaw)for(let k=0;k<dim;k++)mean[k]+=row.x[k]/trainCount;
+ for(const row of trainRaw)for(let k=0;k<dim;k++)sd[k]+=(row.x[k]-mean[k])**2/trainCount;
  for(let k=0;k<dim;k++)sd[k]=Math.sqrt(sd[k])||1;
  const norm=x=>x.map((v,k)=>(v-mean[k])/sd[k]);
- const data=samples.map(s=>({x:norm(s.x),y:s.y}));
- const trainSet=data.slice(0,split),testSet=data.slice(split);
+ const trainSet=trainRaw.map(s=>({x:norm(s.x),y:s.y}));
+ const testSet=testRaw.map(s=>({x:norm(s.x),y:s.y}));
  let w=Array(dim).fill(0),b=0;const epochs=450,lr=.035,lambda=.001;
  for(let ep=0;ep<epochs;ep++){
   const gw=Array(dim).fill(0);let gb=0;
@@ -70,7 +76,7 @@ function train(samples){
   const gross=(p>=.58?exit/entry-1:entry/exit-1),net=gross-fee;
   equity*=Math.max(.01,1+net);peak=Math.max(peak,equity);maxDD=Math.max(maxDD,(peak-equity)/peak);trades++;if(net>0)wins++;lastExitIndex=exitIndex;
  }
- return {w,b,mean,sd,split,n,accuracy:correct/testSet.length,precision:tp/(tp+fp||1),recall:tp/(tp+fn||1),balancedAccuracy:((tp/(tp+fn||1))+(tn/(tn+fp||1)))/2,logLoss:loss/testSet.length,tp,tn,fp,fn,trades,winRate:trades?wins/trades:0,netReturn:equity-1,maxDD,threshold:.58,fee};
+ return {w,b,mean,sd,split,n,trainCount,testCount,accuracy:correct/testSet.length,precision:tp/(tp+fp||1),recall:tp/(tp+fn||1),balancedAccuracy:((tp/(tp+fn||1))+(tn/(tn+fp||1)))/2,logLoss:loss/testSet.length,tp,tn,fp,fn,trades,winRate:trades?wins/trades:0,netReturn:equity-1,maxDD,threshold:.58,fee};
 }
 let barsForSimulation=[];
 async function run(){
@@ -102,7 +108,7 @@ async function run(){
   $('ml-drawdown').textContent=fmt(model.maxDD*100,2)+'%';
   $('ml-signal').textContent=signal+' · skor naik '+fmt(p*100,1)+'%';
   $('ml-signal').className='note '+(signal.startsWith('BUY')?'positive':signal.startsWith('SELL')?'negative':'');
-  $('ml-report').textContent='Walk-forward kronologis: '+Math.round(model.split/model.n*100)+'% data latih, '+Math.round((model.n-model.split)/model.n*100)+'% data uji out-of-sample. Balanced accuracy '+fmt(model.balancedAccuracy*100,1)+'%; precision '+fmt(model.precision*100,1)+'%; recall '+fmt(model.recall*100,1)+'%; log-loss '+fmt(model.logLoss,3)+'. Uji simulasi memakai sinyal probabilitas ≥58% atau ≤42%, entry candle berikutnya, exit 4 candle kemudian, biaya round-trip asumsi 0,16%.';
+  $('ml-report').textContent='Walk-forward kronologis: '+Math.round(model.trainCount/model.n*100)+'% data latih setelah purge, '+Math.round(model.testCount/model.n*100)+'% data uji out-of-sample. Balanced accuracy '+fmt(model.balancedAccuracy*100,1)+'%; precision '+fmt(model.precision*100,1)+'%; recall '+fmt(model.recall*100,1)+'%; log-loss '+fmt(model.logLoss,3)+'. Uji simulasi memakai sinyal probabilitas ≥58% atau ≤42%, entry candle berikutnya, exit 4 candle kemudian, biaya round-trip asumsi 0,16%.';
   status('Pelatihan dan pengujian selesai. Model disimpan lokal di perangkat ini. Waktu: '+new Date().toLocaleString('id-ID')+'.');
  }catch(e){status('Pelatihan gagal: '+e.message)}
  finally{btn.disabled=false}
