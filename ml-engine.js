@@ -95,7 +95,7 @@ async function run(){
   if(samples.length<250)throw Error('Label arah valid hanya '+samples.length+'. Tambahkan data historis atau coba lagi nanti.');
   status('Melatih logistic regression dan menguji data kronologis yang tidak dipakai saat pelatihan…');
   const model=train(samples);
-  const latest=features(bars,bars.length-2);
+  const latest=features(bars,bars.length-1);
   if(!latest)throw Error('Fitur candle terbaru tidak tersedia.');
   const z=model.w.reduce((a,v,k)=>a+v*((latest[k]-model.mean[k])/model.sd[k]),model.b);
   const p=sigmoid(z),signal=p>=model.threshold?'BUY (simulasi)':p<=1-model.threshold?'SELL (simulasi)':'NO TRADE';
@@ -116,7 +116,7 @@ async function run(){
 function predictFromBars(raw){
  try{const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');if(!m||m.version!==1)return {ready:false};
  const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(x=>[x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time);
- const x=features(bars,bars.length-2);if(!x)return {ready:false};
+ const x=features(bars,bars.length-1);if(!x)return {ready:false};
  const z=m.weights.reduce((a,v,k)=>a+v*((x[k]-m.mean[k])/m.sd[k]),m.bias),p=sigmoid(z);
  return {ready:true,probability:p,signal:p>=m.threshold?'BUY':p<=1-m.threshold?'SELL':'NO TRADE'};
  }catch(e){return {ready:false}}
