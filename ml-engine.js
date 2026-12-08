@@ -5,7 +5,7 @@ const panel=()=>document.getElementById('ml-engine-panel');
 const status=msg=>{const e=$('ml-status');if(e)e.textContent=msg};
 const fmt=(n,d=2)=>Number(n).toFixed(d);
 function ema(a,p){if(a.length<p)return null;let v=a.slice(0,p).reduce((x,y)=>x+y,0)/p,k=2/(p+1);for(let i=p;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
-function rsi(a,p=14){if(a.length<=p)return 50;let g=0,l=0;for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d)}g/=p;l/=p;for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(p-1)+Math.max(0,d))/p;l=(l*(p-1)+Math.max(0,-d))/p}return l===0?100:100-100/(1+g/l)}
+function rsi(a,p=14){if(a.length<=p)return 50;let g=0,l=0;for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d)}g/=p;l/=p;for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(p-1)+Math.max(0,d))/p;l=(l*(p-1)+Math.max(0,-d))/p}return l===0?(g===0?50:100):100-100/(1+g/l)}
 function features(bars,i){
  const c=bars.slice(0,i+1).map(x=>x.close),cur=c.at(-1),e9=ema(c,9),e21=ema(c,21),e50=ema(c,50),e200=ema(c,200);
  if([e9,e21,e50,e200].some(x=>x===null))return null;
