@@ -108,7 +108,7 @@ async function run(){
   $('ml-drawdown').textContent=fmt(model.maxDD*100,2)+'%';
   $('ml-signal').textContent=signal+' · skor naik '+fmt(p*100,1)+'%';
   $('ml-signal').className='note '+(signal.startsWith('BUY')?'positive':signal.startsWith('SELL')?'negative':'');
-  $('ml-report').textContent='Walk-forward kronologis: '+Math.round(model.trainCount/model.n*100)+'% data latih setelah purge, '+Math.round(model.testCount/model.n*100)+'% data uji out-of-sample. Balanced accuracy '+fmt(model.balancedAccuracy*100,1)+'%; precision '+fmt(model.precision*100,1)+'%; recall '+fmt(model.recall*100,1)+'%; log-loss '+fmt(model.logLoss,3)+'. Uji simulasi memakai sinyal probabilitas ≥58% atau ≤42%, entry candle berikutnya, exit 4 candle kemudian, biaya round-trip asumsi 0,16%.';
+  $('ml-report').textContent='Holdout kronologis: '+Math.round(model.trainCount/model.n*100)+'% data latih setelah purge, '+Math.round(model.testCount/model.n*100)+'% data uji out-of-sample. Balanced accuracy '+fmt(model.balancedAccuracy*100,1)+'%; precision '+fmt(model.precision*100,1)+'%; recall '+fmt(model.recall*100,1)+'%; log-loss '+fmt(model.logLoss,3)+'. Uji simulasi memakai sinyal probabilitas ≥58% atau ≤42%, entry candle berikutnya, exit 4 candle kemudian, biaya round-trip asumsi 0,16%.';
   status('Pelatihan dan pengujian selesai. Model disimpan lokal di perangkat ini. Waktu: '+new Date().toLocaleString('id-ID')+'.');
  }catch(e){status('Pelatihan gagal: '+e.message)}
  finally{btn.disabled=false}
