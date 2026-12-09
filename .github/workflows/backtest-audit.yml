@@ -1,9 +1,11 @@
 name: Phantom EA strategy audit
 on:
   push:
-    branches: [main]
+    branches: [main, fix/ml-purged-time-split]
     paths:
       - "scripts/backtest-audit.mjs"
+      - "scripts/indicators.mjs"
+      - "scripts/indicators.test.mjs"
       - ".github/workflows/backtest-audit.yml"
   workflow_dispatch:
 permissions:
