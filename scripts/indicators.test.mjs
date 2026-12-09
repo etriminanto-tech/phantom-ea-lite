@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rsi } from "./indicators.mjs";
+import { rsi, isCandleClosed } from "./indicators.mjs";
 
 test("RSI is neutral for a flat series", () => {
   assert.deepEqual(rsi(Array(20).fill(100)).slice(14), Array(6).fill(50));
@@ -17,4 +17,14 @@ test("RSI stays in [0,100] for mixed prices", () => {
 });
 test("RSI returns null warm-up values for insufficient history", () => {
   assert.deepEqual(rsi([1,2,3], 14), [null,null,null]);
+});
+test("candle is not closed before interval end", () => {
+  assert.equal(isCandleClosed({time: 1_000_000}, "15m", 1_899_999), false);
+});
+test("candle is closed exactly at interval end", () => {
+  assert.equal(isCandleClosed({time: 1_000_000}, "15m", 1_900_000), true);
+});
+test("unknown interval and invalid timestamps fail closed", () => {
+  assert.equal(isCandleClosed({time: 1_000_000}, "2m", 9_000_000), false);
+  assert.equal(isCandleClosed({time: NaN}, "1m", 9_000_000), false);
 });
