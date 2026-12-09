@@ -24,7 +24,7 @@ async function candles(interval) {
     const pageRows = body.data.map(x => ({
       time: Number(x.time), open: Number(x.open), high: Number(x.high),
       low: Number(x.low), close: Number(x.close)
-    })).filter(x => Object.values(x).every(Number.isFinite)).sort((a,b)=>a.time-b.time);
+    })).filter(x => Object.values(x).every(Number.isFinite) && isCandleClosed(x, interval)).sort((a,b)=>a.time-b.time);
     if (!pageRows.length) break;
     for (const x of pageRows) all.set(x.time, x);
     if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
@@ -45,7 +45,7 @@ function ema(a, p) {
   for (let i=p;i<a.length;i++) out[i] = v = a[i]*k + v*(1-k);
   return out;
 }
-import { rsi } from "./indicators.mjs";
+import { rsi, isCandleClosed } from "./indicators.mjs";
 function atrAdx(c,p=14) {
   const tr=Array(c.length).fill(null), plus=Array(c.length).fill(0), minus=Array(c.length).fill(0);
   for(let i=1;i<c.length;i++){
