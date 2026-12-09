@@ -26,13 +26,14 @@ async function getBars(){
   const p=new URLSearchParams({type:'kline',symbol:'BTCUSDT',interval:'15m',limit:'200'});if(endTime)p.set('endTime',String(endTime));
   const res=await fetch('/api/market?'+p.toString(),{cache:'no-store'});if(!res.ok)throw Error('API candle HTTP '+res.status);
   const j=await res.json();if(!j.ok||!Array.isArray(j.data))throw Error(j.error||'Format data candle salah');
+  const receivedCount=j.data.length;
   const page=j.data.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)}))
    .filter(x=>Number.isFinite(x.time)&&x.time>0&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))
    .sort((a,b)=>a.time-b.time);
   if(!page.length)break;
   for(const x of page)if(!seen.has(x.time)){seen.add(x.time);all.push(x)}
   all.sort((a,b)=>a.time-b.time);pages++;
-  const oldest=page[0].time;if(all.length>=target||page.length<200||!Number.isFinite(oldest))break;
+  const oldest=page[0].time;if(all.length>=target||receivedCount<200||!Number.isFinite(oldest))break;
   endTime=oldest-1;
   status('Mengunduh data historis: '+Math.min(all.length,target)+' / '+target+' candle…');
  }
