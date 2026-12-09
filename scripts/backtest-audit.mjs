@@ -6,7 +6,7 @@ const TARGET = 5000;
 const FEE = 0.0006;
 const SLIPPAGE = 0.0002;
 const RISK = 0.01;
-const INTERVALS = ["5m", "15m", "1h"];
+const INTERVALS = ["5m", "15m", "1h", "4h"];
 
 async function candles(interval) {
   const all = new Map();
@@ -15,19 +15,21 @@ async function candles(interval) {
     const u = new URL(BASE);
     u.searchParams.set("symbol", SYMBOL);
     u.searchParams.set("interval", interval);
-    u.searchParams.set("limit", String(Math.min(200, TARGET - all.size)));
+    const requestedLimit = Math.min(200, TARGET - all.size);
+    u.searchParams.set("limit", String(requestedLimit));
     if (endTime) u.searchParams.set("endTime", String(endTime));
     const r = await fetch(u, { headers: { accept: "application/json" } });
     if (!r.ok) throw new Error(`Bitunix HTTP ${r.status} for ${interval}`);
     const body = await r.json();
     if (Number(body.code) !== 0 || !Array.isArray(body.data)) throw new Error(`Bitunix response invalid: ${body.msg || "no data"}`);
+    const receivedCount = body.data.length;
     const pageRows = body.data.map(x => ({
       time: Number(x.time), open: Number(x.open), high: Number(x.high),
       low: Number(x.low), close: Number(x.close)
-    })).filter(x => Object.values(x).every(Number.isFinite)).sort((a,b)=>a.time-b.time);
+    })).filter(x => Object.values(x).every(Number.isFinite) && isCandleClosed(x, interval)).sort((a,b)=>a.time-b.time);
     if (!pageRows.length) break;
     for (const x of pageRows) all.set(x.time, x);
-    if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
+    if (receivedCount < requestedLimit) break;
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
     endTime = oldest;
@@ -45,16 +47,7 @@ function ema(a, p) {
   for (let i=p;i<a.length;i++) out[i] = v = a[i]*k + v*(1-k);
   return out;
 }
-function rsi(a,p=14) {
-  const out=Array(a.length).fill(null);
-  if(a.length<=p)return out;
-  let g=0,l=0;
-  for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d);}
-  let ag=g/p,al=l/p;
-  out[p]=al===0?100:100-100/(1+ag/al);
-  for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(0,d))/p;al=(al*(p-1)+Math.max(0,-d))/p;out[i]=al===0?100:100-100/(1+ag/al);}
-  return out;
-}
+import { rsi, isCandleClosed } from "./indicators.mjs";
 function atrAdx(c,p=14) {
   const tr=Array(c.length).fill(null), plus=Array(c.length).fill(0), minus=Array(c.length).fill(0);
   for(let i=1;i<c.length;i++){

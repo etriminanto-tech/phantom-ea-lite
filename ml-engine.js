@@ -5,7 +5,7 @@ const panel=()=>document.getElementById('ml-engine-panel');
 const status=msg=>{const e=$('ml-status');if(e)e.textContent=msg};
 const fmt=(n,d=2)=>Number(n).toFixed(d);
 function ema(a,p){if(a.length<p)return null;let v=a.slice(0,p).reduce((x,y)=>x+y,0)/p,k=2/(p+1);for(let i=p;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
-function rsi(a,p=14){if(a.length<=p)return 50;let g=0,l=0;for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d)}g/=p;l/=p;for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(p-1)+Math.max(0,d))/p;l=(l*(p-1)+Math.max(0,-d))/p}return l===0?100:100-100/(1+g/l)}
+function rsi(a,p=14){if(a.length<=p)return 50;let g=0,l=0;for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d)}g/=p;l/=p;for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(p-1)+Math.max(0,d))/p;l=(l*(p-1)+Math.max(0,-d))/p}return l===0?(g===0?50:100):100-100/(1+g/l)}
 function features(bars,i){
  const c=bars.slice(0,i+1).map(x=>x.close),cur=c.at(-1),e9=ema(c,9),e21=ema(c,21),e50=ema(c,50),e200=ema(c,200);
  if([e9,e21,e50,e200].some(x=>x===null))return null;
@@ -26,13 +26,14 @@ async function getBars(){
   const p=new URLSearchParams({type:'kline',symbol:'BTCUSDT',interval:'15m',limit:'200'});if(endTime)p.set('endTime',String(endTime));
   const res=await fetch('/api/market?'+p.toString(),{cache:'no-store'});if(!res.ok)throw Error('API candle HTTP '+res.status);
   const j=await res.json();if(!j.ok||!Array.isArray(j.data))throw Error(j.error||'Format data candle salah');
+  const receivedCount=j.data.length;
   const page=j.data.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)}))
    .filter(x=>Number.isFinite(x.time)&&x.time>0&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))
    .sort((a,b)=>a.time-b.time);
   if(!page.length)break;
   for(const x of page)if(!seen.has(x.time)){seen.add(x.time);all.push(x)}
   all.sort((a,b)=>a.time-b.time);pages++;
-  const oldest=page[0].time;if(all.length>=target||page.length<200||!Number.isFinite(oldest))break;
+  const oldest=page[0].time;if(all.length>=target||receivedCount<200||!Number.isFinite(oldest))break;
   endTime=oldest-1;
   status('Mengunduh data historis: '+Math.min(all.length,target)+' / '+target+' candle…');
  }
@@ -42,13 +43,19 @@ function sigmoid(z){if(z>30)return 1;if(z< -30)return 0;return 1/(1+Math.exp(-z)
 function train(samples){
  const n=samples.length,dim=samples[0].x.length,split=Math.floor(n*.75);
  if(split<150||n-split<50)throw Error('Data berlabel terlalu sedikit untuk pemisahan latih/uji yang layak.');
+ // Purge training labels whose forward exit reaches the first out-of-sample feature index.
+ // Each label uses bars[i+1] through bars[i+5], so require i+5 < testStartIndex.
+ const testRaw=samples.slice(split),testStartIndex=testRaw[0].i;
+ const trainRaw=samples.slice(0,split).filter(s=>s.i+5<testStartIndex);
+ if(trainRaw.length<150||testRaw.length<50)throw Error('Data terlalu sedikit setelah purge horizon untuk pemisahan latih/uji yang bebas kebocoran.');
+ const trainCount=trainRaw.length,testCount=testRaw.length;
  const mean=Array(dim).fill(0),sd=Array(dim).fill(0);
- for(let i=0;i<split;i++)for(let k=0;k<dim;k++)mean[k]+=samples[i].x[k]/split;
- for(let i=0;i<split;i++)for(let k=0;k<dim;k++)sd[k]+=(samples[i].x[k]-mean[k])**2/split;
+ for(const row of trainRaw)for(let k=0;k<dim;k++)mean[k]+=row.x[k]/trainCount;
+ for(const row of trainRaw)for(let k=0;k<dim;k++)sd[k]+=(row.x[k]-mean[k])**2/trainCount;
  for(let k=0;k<dim;k++)sd[k]=Math.sqrt(sd[k])||1;
  const norm=x=>x.map((v,k)=>(v-mean[k])/sd[k]);
- const data=samples.map(s=>({x:norm(s.x),y:s.y}));
- const trainSet=data.slice(0,split),testSet=data.slice(split);
+ const trainSet=trainRaw.map(s=>({x:norm(s.x),y:s.y}));
+ const testSet=testRaw.map(s=>({x:norm(s.x),y:s.y}));
  let w=Array(dim).fill(0),b=0;const epochs=450,lr=.035,lambda=.001;
  for(let ep=0;ep<epochs;ep++){
   const gw=Array(dim).fill(0);let gb=0;
@@ -70,7 +77,7 @@ function train(samples){
   const gross=(p>=.58?exit/entry-1:entry/exit-1),net=gross-fee;
   equity*=Math.max(.01,1+net);peak=Math.max(peak,equity);maxDD=Math.max(maxDD,(peak-equity)/peak);trades++;if(net>0)wins++;lastExitIndex=exitIndex;
  }
- return {w,b,mean,sd,split,n,accuracy:correct/testSet.length,precision:tp/(tp+fp||1),recall:tp/(tp+fn||1),balancedAccuracy:((tp/(tp+fn||1))+(tn/(tn+fp||1)))/2,logLoss:loss/testSet.length,tp,tn,fp,fn,trades,winRate:trades?wins/trades:0,netReturn:equity-1,maxDD,threshold:.58,fee};
+ return {w,b,mean,sd,split,n,trainCount,testCount,accuracy:correct/testSet.length,precision:tp/(tp+fp||1),recall:tp/(tp+fn||1),balancedAccuracy:((tp/(tp+fn||1))+(tn/(tn+fp||1)))/2,logLoss:loss/testSet.length,tp,tn,fp,fn,trades,winRate:trades?wins/trades:0,netReturn:equity-1,maxDD,threshold:.58,fee};
 }
 let barsForSimulation=[];
 async function run(){
@@ -89,7 +96,7 @@ async function run(){
   if(samples.length<250)throw Error('Label arah valid hanya '+samples.length+'. Tambahkan data historis atau coba lagi nanti.');
   status('Melatih logistic regression dan menguji data kronologis yang tidak dipakai saat pelatihan…');
   const model=train(samples);
-  const latest=features(bars,bars.length-2);
+  const latest=features(bars,bars.length-1);
   if(!latest)throw Error('Fitur candle terbaru tidak tersedia.');
   const z=model.w.reduce((a,v,k)=>a+v*((latest[k]-model.mean[k])/model.sd[k]),model.b);
   const p=sigmoid(z),signal=p>=model.threshold?'BUY (simulasi)':p<=1-model.threshold?'SELL (simulasi)':'NO TRADE';
@@ -102,7 +109,7 @@ async function run(){
   $('ml-drawdown').textContent=fmt(model.maxDD*100,2)+'%';
   $('ml-signal').textContent=signal+' · skor naik '+fmt(p*100,1)+'%';
   $('ml-signal').className='note '+(signal.startsWith('BUY')?'positive':signal.startsWith('SELL')?'negative':'');
-  $('ml-report').textContent='Walk-forward kronologis: '+Math.round(model.split/model.n*100)+'% data latih, '+Math.round((model.n-model.split)/model.n*100)+'% data uji out-of-sample. Balanced accuracy '+fmt(model.balancedAccuracy*100,1)+'%; precision '+fmt(model.precision*100,1)+'%; recall '+fmt(model.recall*100,1)+'%; log-loss '+fmt(model.logLoss,3)+'. Uji simulasi memakai sinyal probabilitas ≥58% atau ≤42%, entry candle berikutnya, exit 4 candle kemudian, biaya round-trip asumsi 0,16%.';
+  $('ml-report').textContent='Holdout kronologis: '+Math.round(model.trainCount/model.n*100)+'% data latih setelah purge, '+Math.round(model.testCount/model.n*100)+'% data uji out-of-sample. Balanced accuracy '+fmt(model.balancedAccuracy*100,1)+'%; precision '+fmt(model.precision*100,1)+'%; recall '+fmt(model.recall*100,1)+'%; log-loss '+fmt(model.logLoss,3)+'. Uji simulasi memakai sinyal probabilitas ≥58% atau ≤42%, entry candle berikutnya, exit 4 candle kemudian, biaya round-trip asumsi 0,16%.';
   status('Pelatihan dan pengujian selesai. Model disimpan lokal di perangkat ini. Waktu: '+new Date().toLocaleString('id-ID')+'.');
  }catch(e){status('Pelatihan gagal: '+e.message)}
  finally{btn.disabled=false}
@@ -110,7 +117,7 @@ async function run(){
 function predictFromBars(raw){
  try{const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');if(!m||m.version!==1)return {ready:false};
  const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(x=>[x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time);
- const x=features(bars,bars.length-2);if(!x)return {ready:false};
+ const x=features(bars,bars.length-1);if(!x)return {ready:false};
  const z=m.weights.reduce((a,v,k)=>a+v*((x[k]-m.mean[k])/m.sd[k]),m.bias),p=sigmoid(z);
  return {ready:true,probability:p,signal:p>=m.threshold?'BUY':p<=1-m.threshold?'SELL':'NO TRADE'};
  }catch(e){return {ready:false}}
