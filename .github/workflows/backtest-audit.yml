@@ -1,9 +1,18 @@
 name: Phantom EA strategy audit
 on:
   push:
+    branches: [main, fix/market-api-strict-validation]
+    paths:
+      - "scripts/backtest-audit.mjs"
+      - "scripts/test-market-api.mjs"
+      - "api/market.js"
+      - ".github/workflows/backtest-audit.yml"
+  pull_request:
     branches: [main]
     paths:
       - "scripts/backtest-audit.mjs"
+      - "scripts/test-market-api.mjs"
+      - "api/market.js"
       - ".github/workflows/backtest-audit.yml"
   workflow_dispatch:
 permissions:
@@ -17,6 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Run market API validation regression tests
+        run: node scripts/test-market-api.mjs
       - name: Prepare report folder
         run: mkdir -p audit-output
       - name: Run historical strategy audit
