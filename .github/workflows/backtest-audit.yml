@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, fix/ml-purged-time-split]
     paths:
+      - "ml-engine.js"
       - "scripts/backtest-audit.mjs"
       - "scripts/indicators.mjs"
       - "scripts/indicators.test.mjs"
