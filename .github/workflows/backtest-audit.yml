@@ -8,6 +8,14 @@ on:
       - "scripts/indicators.mjs"
       - "scripts/indicators.test.mjs"
       - ".github/workflows/backtest-audit.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "ml-engine.js"
+      - "scripts/backtest-audit.mjs"
+      - "scripts/indicators.mjs"
+      - "scripts/indicators.test.mjs"
+      - ".github/workflows/backtest-audit.yml"
   workflow_dispatch:
 permissions:
   contents: read
