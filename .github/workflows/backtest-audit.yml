@@ -1,6 +1,11 @@
 name: Phantom EA strategy audit
 on:
   push:
+    branches: [main, fix/demo-backtest-four-timeframes]
+    paths:
+      - "scripts/backtest-audit.mjs"
+      - ".github/workflows/backtest-audit.yml"
+  pull_request:
     branches: [main]
     paths:
       - "scripts/backtest-audit.mjs"
