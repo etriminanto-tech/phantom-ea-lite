@@ -4,6 +4,7 @@ on:
     branches: [main, "fix/**"]
     paths:
       - "scripts/backtest-audit.mjs"
+      - "ml-engine.js"
       - ".github/workflows/backtest-audit.yml"
   pull_request:
     paths:
