@@ -1,6 +1,11 @@
 name: Phantom EA strategy audit
 on:
   push:
+    branches: [main, fix/demo-backtest-four-timeframes]
+    paths:
+      - "scripts/backtest-audit.mjs"
+      - ".github/workflows/backtest-audit.yml"
+  pull_request:
     branches: [main]
     paths:
       - "scripts/backtest-audit.mjs"
@@ -8,6 +13,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: phantom-audit-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: false
 jobs:
   audit:
     runs-on: ubuntu-latest
@@ -20,8 +28,9 @@ jobs:
       - name: Prepare report folder
         run: mkdir -p audit-output
       - name: Run historical strategy audit
-        run: node scripts/backtest-audit.mjs | tee audit-output/console.txt
+        run: set -o pipefail && node scripts/backtest-audit.mjs | tee audit-output/console.txt
       - name: Upload audit report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: phantom-ea-strategy-audit

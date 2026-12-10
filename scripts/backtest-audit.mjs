@@ -6,7 +6,8 @@ const TARGET = 5000;
 const FEE = 0.0006;
 const SLIPPAGE = 0.0002;
 const RISK = 0.01;
-const INTERVALS = ["5m", "15m", "1h"];
+const INTERVALS = ["5m", "15m", "1h", "4h"];
+const INTERVAL_MS = { "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000 };
 
 async function candles(interval) {
   const all = new Map();
@@ -21,16 +22,24 @@ async function candles(interval) {
     if (!r.ok) throw new Error(`Bitunix HTTP ${r.status} for ${interval}`);
     const body = await r.json();
     if (Number(body.code) !== 0 || !Array.isArray(body.data)) throw new Error(`Bitunix response invalid: ${body.msg || "no data"}`);
+    const requested = Math.min(200, TARGET - all.size);
+    const now = Date.now();
     const pageRows = body.data.map(x => ({
       time: Number(x.time), open: Number(x.open), high: Number(x.high),
       low: Number(x.low), close: Number(x.close)
-    })).filter(x => Object.values(x).every(Number.isFinite)).sort((a,b)=>a.time-b.time);
+    })).filter(x =>
+      Object.values(x).every(Number.isFinite) &&
+      x.time > 0 && x.open > 0 && x.high > 0 && x.low > 0 && x.close > 0 &&
+      x.high >= Math.max(x.open, x.close, x.low) &&
+      x.low <= Math.min(x.open, x.close, x.high) &&
+      x.time + INTERVAL_MS[interval] <= now
+    ).sort((a,b)=>a.time-b.time);
     if (!pageRows.length) break;
-    for (const x of pageRows) all.set(x.time, x);
-    if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
-    endTime = oldest;
+    for (const x of pageRows) all.set(x.time, x);
+    if (body.data.length < requested) break;
+    endTime = oldest - 1;
     await new Promise(resolve => setTimeout(resolve, 180));
   }
   return [...all.values()].sort((a,b)=>a.time-b.time).slice(-TARGET);
@@ -51,8 +60,8 @@ function rsi(a,p=14) {
   let g=0,l=0;
   for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d);}
   let ag=g/p,al=l/p;
-  out[p]=al===0?100:100-100/(1+ag/al);
-  for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(0,d))/p;al=(al*(p-1)+Math.max(0,-d))/p;out[i]=al===0?100:100-100/(1+ag/al);}
+  out[p]=al===0?(ag===0?50:100):100-100/(1+ag/al);
+  for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(0,d))/p;al=(al*(p-1)+Math.max(0,-d))/p;out[i]=al===0?(ag===0?50:100):100-100/(1+ag/al);}
   return out;
 }
 function atrAdx(c,p=14) {
