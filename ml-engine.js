@@ -115,7 +115,8 @@ async function run(){
  finally{btn.disabled=false}
 }
 function predictFromBars(raw){
- try{const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');if(!m||m.version!==1)return {ready:false};
+ try{const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');
+ if(!m||m.version!==1||m.features!==12||!Array.isArray(m.weights)||!Array.isArray(m.mean)||!Array.isArray(m.sd)||m.weights.length!==12||m.mean.length!==12||m.sd.length!==12||![m.bias,m.threshold].every(Number.isFinite)||m.threshold<.5||m.threshold>=1||!Number.isFinite(Date.parse(m.trainedAt))||![...m.weights,...m.mean,...m.sd].every(Number.isFinite)||m.sd.some(v=>v<=0))return {ready:false};
  const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)}))
  .filter(x=>[x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.time>0&&x.time+900000<=Date.now()&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))
  .sort((a,b)=>a.time-b.time);
