@@ -25,9 +25,20 @@ export default async function handler(req, res) {
     if (!allowedIntervals.has(interval)) {
       return res.status(400).json({ ok: false, error: "Interval not allowed" });
     }
-    const limit = Math.min(200, Math.max(10, Number.parseInt(req.query.limit || "100", 10) || 100));
-    const endTime = Number.parseInt(req.query.endTime || "", 10);
-    if (req.query.endTime && (!Number.isSafeInteger(endTime) || endTime <= 0)) {
+    const rawLimit = req.query.limit === undefined ? "100" : String(req.query.limit);
+    if (!/^\d+$/.test(rawLimit)) {
+      return res.status(400).json({ ok: false, error: "Limit must be an integer" });
+    }
+    const limit = Number(rawLimit);
+    if (!Number.isSafeInteger(limit) || limit < 10 || limit > 200) {
+      return res.status(400).json({ ok: false, error: "Limit must be between 10 and 200" });
+    }
+    const rawEndTime = req.query.endTime === undefined ? "" : String(req.query.endTime);
+    if (rawEndTime && !/^\d+$/.test(rawEndTime)) {
+      return res.status(400).json({ ok: false, error: "Invalid endTime" });
+    }
+    const endTime = rawEndTime ? Number(rawEndTime) : null;
+    if (rawEndTime && (!Number.isSafeInteger(endTime) || endTime <= 0)) {
       return res.status(400).json({ ok: false, error: "Invalid endTime" });
     }
     path = "/api/v1/futures/market/kline";
