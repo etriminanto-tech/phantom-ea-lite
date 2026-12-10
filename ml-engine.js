@@ -28,7 +28,7 @@ async function getBars(){
   const j=await res.json();if(!j.ok||!Array.isArray(j.data))throw Error(j.error||'Format data candle salah');
   const receivedCount=j.data.length;
   const page=j.data.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)}))
-   .filter(x=>Number.isFinite(x.time)&&x.time>0&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))
+   .filter(x=>Number.isFinite(x.time)&&x.time>0&&x.time+900000<=Date.now()&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))
    .sort((a,b)=>a.time-b.time);
   if(!page.length)break;
   for(const x of page)if(!seen.has(x.time)){seen.add(x.time);all.push(x)}
