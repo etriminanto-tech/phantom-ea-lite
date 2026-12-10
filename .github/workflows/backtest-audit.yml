@@ -1,7 +1,7 @@
 name: Phantom EA strategy audit
 on:
   push:
-    branches: [main, fix/ml-purged-time-split]
+    branches: [main, fix/ml-closed-candle-training]
     paths:
       - "ml-engine.js"
       - "scripts/backtest-audit.mjs"
