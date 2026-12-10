@@ -1,9 +1,20 @@
 name: Phantom EA strategy audit
 on:
   push:
+    branches: [main, fix/ml-closed-candle-training]
+    paths:
+      - "ml-engine.js"
+      - "scripts/backtest-audit.mjs"
+      - "scripts/indicators.mjs"
+      - "scripts/indicators.test.mjs"
+      - ".github/workflows/backtest-audit.yml"
+  pull_request:
     branches: [main]
     paths:
+      - "ml-engine.js"
       - "scripts/backtest-audit.mjs"
+      - "scripts/indicators.mjs"
+      - "scripts/indicators.test.mjs"
       - ".github/workflows/backtest-audit.yml"
   workflow_dispatch:
 permissions:
@@ -19,6 +30,8 @@ jobs:
           node-version: 20
       - name: Prepare report folder
         run: mkdir -p audit-output
+      - name: Test deterministic indicators
+        run: node --test scripts/indicators.test.mjs
       - name: Run historical strategy audit
         run: node scripts/backtest-audit.mjs | tee audit-output/console.txt
       - name: Upload audit report
