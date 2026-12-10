@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "scripts/backtest-audit.mjs"
+      - "ml-engine.js"
       - ".github/workflows/backtest-audit.yml"
   workflow_dispatch:
 permissions:
