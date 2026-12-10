@@ -41,14 +41,17 @@ async function getBars(){
 function sigmoid(z){if(z>30)return 1;if(z< -30)return 0;return 1/(1+Math.exp(-z))}
 function train(samples){
  const n=samples.length,dim=samples[0].x.length,split=Math.floor(n*.75);
- if(split<150||n-split<50)throw Error('Data berlabel terlalu sedikit untuk pemisahan latih/uji yang layak.');
+ const testStartIndex=samples[split]?.i;
+ const trainSamples=samples.slice(0,split).filter(s=>Number.isInteger(s.labelEndIndex)&&s.labelEndIndex<testStartIndex);
+ const testSamples=samples.slice(split);
+ if(trainSamples.length<150||testSamples.length<50)throw Error('Data berlabel terlalu sedikit setelah purging batas data latih/uji.');
  const mean=Array(dim).fill(0),sd=Array(dim).fill(0);
- for(let i=0;i<split;i++)for(let k=0;k<dim;k++)mean[k]+=samples[i].x[k]/split;
- for(let i=0;i<split;i++)for(let k=0;k<dim;k++)sd[k]+=(samples[i].x[k]-mean[k])**2/split;
+ for(const s of trainSamples)for(let k=0;k<dim;k++)mean[k]+=s.x[k]/trainSamples.length;
+ for(const s of trainSamples)for(let k=0;k<dim;k++)sd[k]+=(s.x[k]-mean[k])**2/trainSamples.length;
  for(let k=0;k<dim;k++)sd[k]=Math.sqrt(sd[k])||1;
  const norm=x=>x.map((v,k)=>(v-mean[k])/sd[k]);
- const data=samples.map(s=>({x:norm(s.x),y:s.y}));
- const trainSet=data.slice(0,split),testSet=data.slice(split);
+ const trainSet=trainSamples.map(s=>({x:norm(s.x),y:s.y}));
+ const testSet=testSamples.map(s=>({x:norm(s.x),y:s.y}));
  let w=Array(dim).fill(0),b=0;const epochs=450,lr=.035,lambda=.001;
  for(let ep=0;ep<epochs;ep++){
   const gw=Array(dim).fill(0);let gb=0;
@@ -70,7 +73,7 @@ function train(samples){
   const gross=(p>=.58?exit/entry-1:entry/exit-1),net=gross-fee;
   equity*=Math.max(.01,1+net);peak=Math.max(peak,equity);maxDD=Math.max(maxDD,(peak-equity)/peak);trades++;if(net>0)wins++;lastExitIndex=exitIndex;
  }
- return {w,b,mean,sd,split,n,accuracy:correct/testSet.length,precision:tp/(tp+fp||1),recall:tp/(tp+fn||1),balancedAccuracy:((tp/(tp+fn||1))+(tn/(tn+fp||1)))/2,logLoss:loss/testSet.length,tp,tn,fp,fn,trades,winRate:trades?wins/trades:0,netReturn:equity-1,maxDD,threshold:.58,fee};
+ return {w,b,mean,sd,split:trainSamples.length,n,accuracy:correct/testSet.length,precision:tp/(tp+fp||1),recall:tp/(tp+fn||1),balancedAccuracy:((tp/(tp+fn||1))+(tn/(tn+fp||1)))/2,logLoss:loss/testSet.length,tp,tn,fp,fn,trades,winRate:trades?wins/trades:0,netReturn:equity-1,maxDD,threshold:.58,fee};
 }
 let barsForSimulation=[];
 async function run(){
@@ -83,8 +86,8 @@ async function run(){
   for(let i=205;i<bars.length-horizon-1;i++){
    const x=features(bars,i);if(!x)continue;
    const future=bars[i+horizon+1].close/bars[i+1].open-1;
-   if(future>=threshold)samples.push({x,y:1,i});
-   else if(future<=-threshold)samples.push({x,y:0,i});
+   if(future>=threshold)samples.push({x,y:1,i,labelEndIndex:i+horizon+1});
+   else if(future<=-threshold)samples.push({x,y:0,i,labelEndIndex:i+horizon+1});
   }
   if(samples.length<250)throw Error('Label arah valid hanya '+samples.length+'. Tambahkan data historis atau coba lagi nanti.');
   status('Melatih logistic regression dan menguji data kronologis yang tidak dipakai saat pelatihan…');
@@ -108,7 +111,9 @@ async function run(){
  finally{btn.disabled=false}
 }
 function predictFromBars(raw){
- try{const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');if(!m||m.version!==1)return {ready:false};
+ try{const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');
+ const validArray=a=>Array.isArray(a)&&a.length===12&&a.every(Number.isFinite);
+ if(!m||m.version!==1||m.features!==12||!validArray(m.weights)||!validArray(m.mean)||!validArray(m.sd)||m.sd.some(v=>v<=0)||!Number.isFinite(m.bias)||!Number.isFinite(m.threshold)||m.threshold<=.5||m.threshold>=1||!Number.isFinite(Date.parse(m.trainedAt)))return {ready:false};
  const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(x=>[x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time);
  const x=features(bars,bars.length-2);if(!x)return {ready:false};
  const z=m.weights.reduce((a,v,k)=>a+v*((x[k]-m.mean[k])/m.sd[k]),m.bias),p=sigmoid(z);
