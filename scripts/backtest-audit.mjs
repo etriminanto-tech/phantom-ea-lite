@@ -6,7 +6,7 @@ const TARGET = 5000;
 const FEE = 0.0006;
 const SLIPPAGE = 0.0002;
 const RISK = 0.01;
-const INTERVALS = ["5m", "15m", "1h"];
+const INTERVALS = ["5m", "15m", "1h", "4h"];
 
 async function candles(interval) {
   const all = new Map();
@@ -51,8 +51,8 @@ function rsi(a,p=14) {
   let g=0,l=0;
   for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d);}
   let ag=g/p,al=l/p;
-  out[p]=al===0?100:100-100/(1+ag/al);
-  for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(0,d))/p;al=(al*(p-1)+Math.max(0,-d))/p;out[i]=al===0?100:100-100/(1+ag/al);}
+  out[p]=al===0?(ag===0?50:100):100-100/(1+ag/al);
+  for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(0,d))/p;al=(al*(p-1)+Math.max(0,-d))/p;out[i]=al===0?(ag===0?50:100):100-100/(1+ag/al);}
   return out;
 }
 function atrAdx(c,p=14) {
