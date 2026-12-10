@@ -7,6 +7,7 @@ const FEE = 0.0006;
 const SLIPPAGE = 0.0002;
 const RISK = 0.01;
 const INTERVALS = ["5m", "15m", "1h", "4h"];
+const INTERVAL_MS = { "5m": 300_000, "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000 };
 
 async function candles(interval) {
   const all = new Map();
@@ -24,13 +25,19 @@ async function candles(interval) {
     const pageRows = body.data.map(x => ({
       time: Number(x.time), open: Number(x.open), high: Number(x.high),
       low: Number(x.low), close: Number(x.close)
-    })).filter(x => Object.values(x).every(Number.isFinite)).sort((a,b)=>a.time-b.time);
+    })).filter(x =>
+      Object.values(x).every(Number.isFinite) &&
+      x.time > 0 && x.open > 0 && x.high > 0 && x.low > 0 && x.close > 0 &&
+      x.high >= Math.max(x.open, x.close, x.low) &&
+      x.low <= Math.min(x.open, x.close, x.high) &&
+      x.time + INTERVAL_MS[interval] <= Date.now()
+    ).sort((a,b)=>a.time-b.time);
     if (!pageRows.length) break;
     for (const x of pageRows) all.set(x.time, x);
     if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
-    endTime = oldest;
+    endTime = oldest - 1;
     await new Promise(resolve => setTimeout(resolve, 180));
   }
   return [...all.values()].sort((a,b)=>a.time-b.time).slice(-TARGET);
