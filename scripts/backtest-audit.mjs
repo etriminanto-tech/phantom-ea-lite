@@ -16,12 +16,14 @@ async function candles(interval) {
     const u = new URL(BASE);
     u.searchParams.set("symbol", SYMBOL);
     u.searchParams.set("interval", interval);
-    u.searchParams.set("limit", String(Math.min(200, TARGET - all.size)));
+    const requestedLimit = Math.min(200, TARGET - all.size);
+    u.searchParams.set("limit", String(requestedLimit));
     if (endTime) u.searchParams.set("endTime", String(endTime));
     const r = await fetch(u, { headers: { accept: "application/json" } });
     if (!r.ok) throw new Error(`Bitunix HTTP ${r.status} for ${interval}`);
     const body = await r.json();
     if (Number(body.code) !== 0 || !Array.isArray(body.data)) throw new Error(`Bitunix response invalid: ${body.msg || "no data"}`);
+    const receivedCount = body.data.length;
     const pageRows = body.data.map(x => ({
       time: Number(x.time), open: Number(x.open), high: Number(x.high),
       low: Number(x.low), close: Number(x.close)
@@ -34,7 +36,7 @@ async function candles(interval) {
     ).sort((a,b)=>a.time-b.time);
     if (!pageRows.length) break;
     for (const x of pageRows) all.set(x.time, x);
-    if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
+    if (receivedCount < requestedLimit) break;
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
     endTime = oldest - 1;
