@@ -9,10 +9,11 @@ const model = {
   bias: 0, threshold: 0.58, trainedAt: new Date().toISOString()
 };
 const document = { getElementById: () => null, addEventListener: () => {} };
+let storedModel = model;
 const window = {};
 const context = {
   window, document, console, Date, Math, Number, Array, Object, Set, JSON,
-  localStorage: { getItem: () => JSON.stringify(model) }
+  localStorage: { getItem: () => JSON.stringify(storedModel) }
 };
 vm.runInNewContext(source, context, { timeout: 3000 });
 const predict = window.__phantomMLPredict;
@@ -32,4 +33,16 @@ const malformed = bars.map(x => ({ ...x }));
 malformed[100].low = malformed[100].high + 1;
 assert.equal(predict(malformed).ready, false, "invalid OHLC candles are rejected");
 assert.equal(predict(bars.slice(0, 204)).ready, false, "insufficient candle history is rejected");
-console.log("ML inference input validation: 5/5 passed");
+const invalidModels = [
+  { ...model, weights: Array(11).fill(0) },
+  { ...model, mean: Array(11).fill(0) },
+  { ...model, sd: [...model.sd.slice(0, 11), 0] },
+  { ...model, threshold: 1 },
+  { ...model, trainedAt: "not-a-date" }
+];
+for (const badModel of invalidModels) {
+  storedModel = badModel;
+  assert.equal(predict(bars).ready, false, "corrupt model metadata is rejected");
+}
+storedModel = model;
+console.log("ML inference validation: 10/10 passed (5 candle cases + 5 corrupt-model cases)");
