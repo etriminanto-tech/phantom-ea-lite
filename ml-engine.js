@@ -42,15 +42,18 @@ function sigmoid(z){if(z>30)return 1;if(z< -30)return 0;return 1/(1+Math.exp(-z)
 function train(samples){
  const n=samples.length,dim=samples[0].x.length,split=Math.floor(n*.75);
  if(split<150||n-split<50)throw Error('Data berlabel terlalu sedikit untuk pemisahan latih/uji yang layak.');
+ const testStartIndex=samples[split]?.i??Infinity;
+ const trainSamples=samples.slice(0,split).filter(s=>s.i+5<testStartIndex);
+ const testSamples=samples.slice(split);
+ if(trainSamples.length<100||testSamples.length<50)throw Error('Sampel tidak cukup setelah purging batas label masa depan.');
+ // Fit preprocessing exclusively on the retained, purged training rows.
  const mean=Array(dim).fill(0),sd=Array(dim).fill(0);
- for(let i=0;i<split;i++)for(let k=0;k<dim;k++)mean[k]+=samples[i].x[k]/split;
- for(let i=0;i<split;i++)for(let k=0;k<dim;k++)sd[k]+=(samples[i].x[k]-mean[k])**2/split;
+ for(const s of trainSamples)for(let k=0;k<dim;k++)mean[k]+=s.x[k]/trainSamples.length;
+ for(const s of trainSamples)for(let k=0;k<dim;k++)sd[k]+=(s.x[k]-mean[k])**2/trainSamples.length;
  for(let k=0;k<dim;k++)sd[k]=Math.sqrt(sd[k])||1;
  const norm=x=>x.map((v,k)=>(v-mean[k])/sd[k]);
- const data=samples.map(s=>({x:norm(s.x),y:s.y}));
- const testStartIndex=samples[split]?.i??Infinity;
- const trainSet=data.slice(0,split).filter((_,i)=>samples[i].i+5<testStartIndex),testSet=data.slice(split);
- if(trainSet.length<100||testSet.length<50)throw Error('Sampel tidak cukup setelah purging batas label masa depan.');
+ const trainSet=trainSamples.map(s=>({x:norm(s.x),y:s.y}));
+ const testSet=testSamples.map(s=>({x:norm(s.x),y:s.y}));
  let w=Array(dim).fill(0),b=0;const epochs=450,lr=.035,lambda=.001;
  for(let ep=0;ep<epochs;ep++){
   const gw=Array(dim).fill(0);let gb=0;
