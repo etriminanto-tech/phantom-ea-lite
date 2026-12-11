@@ -4,6 +4,12 @@ on:
     branches: [main]
     paths:
       - "scripts/backtest-audit.mjs"
+      - "ml-engine.js"
+      - ".github/workflows/backtest-audit.yml"
+  pull_request:
+    paths:
+      - "scripts/backtest-audit.mjs"
+      - "ml-engine.js"
       - ".github/workflows/backtest-audit.yml"
   workflow_dispatch:
 permissions:
@@ -20,7 +26,7 @@ jobs:
       - name: Prepare report folder
         run: mkdir -p audit-output
       - name: Run historical strategy audit
-        run: node scripts/backtest-audit.mjs | tee audit-output/console.txt
+        run: set -o pipefail; node scripts/backtest-audit.mjs | tee audit-output/console.txt
       - name: Upload audit report
         uses: actions/upload-artifact@v4
         with:
