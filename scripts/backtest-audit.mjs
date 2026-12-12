@@ -30,7 +30,7 @@ async function candles(interval) {
     if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
-    endTime = oldest;
+    endTime = oldest - 1;
     await new Promise(resolve => setTimeout(resolve, 180));
   }
   return [...all.values()].sort((a,b)=>a.time-b.time).slice(-TARGET);
