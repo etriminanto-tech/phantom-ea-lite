@@ -30,9 +30,13 @@ async function getBars(){
    .filter(x=>Number.isFinite(x.time)&&x.time>0&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))
    .sort((a,b)=>a.time-b.time);
   if(!page.length)break;
+  const previousSize=all.length;
   for(const x of page)if(!seen.has(x.time)){seen.add(x.time);all.push(x)}
   all.sort((a,b)=>a.time-b.time);pages++;
-  const oldest=page[0].time;if(all.length>=target||page.length<200||!Number.isFinite(oldest))break;
+  const oldest=page[0].time;
+  // A short page can be a transient partial response; keep paging while
+  // unique chronological candles are still being added.
+  if(all.length>=target||all.length===previousSize||!Number.isFinite(oldest)||oldest<=0)break;
   endTime=oldest-1;
   status('Mengunduh data historis: '+Math.min(all.length,target)+' / '+target+' candle…');
  }
