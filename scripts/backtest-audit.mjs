@@ -123,7 +123,7 @@ function simulate(c, ind, mode) {
 const report=[];
 for(const interval of INTERVALS){
   const c=await candles(interval);
-  if(c.length<1000) throw new Error(`Only ${c.length} candles received for ${interval}`);
+  if(c.length<TARGET) throw new Error(`Only ${c.length}/${TARGET} candles received for ${interval}`);
   const ind=indicators(c);
   for(const mode of ["baseline","trend","trend_adx20","trend_adx25","trend_adx30"]){
     report.push({interval,candles:c.length,from:new Date(c[0].time).toISOString(),to:new Date(c.at(-1).time).toISOString(),mode,...simulate(c,ind,mode)});
