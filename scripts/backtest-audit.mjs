@@ -24,7 +24,12 @@ async function candles(interval) {
     const pageRows = body.data.map(x => ({
       time: Number(x.time), open: Number(x.open), high: Number(x.high),
       low: Number(x.low), close: Number(x.close)
-    })).filter(x => Object.values(x).every(Number.isFinite)).sort((a,b)=>a.time-b.time);
+    })).filter(x =>
+      Object.values(x).every(Number.isFinite) &&
+      x.time > 0 && x.open > 0 && x.high > 0 && x.low > 0 && x.close > 0 &&
+      x.high >= Math.max(x.open, x.close, x.low) &&
+      x.low <= Math.min(x.open, x.close, x.high)
+    ).sort((a,b)=>a.time-b.time);
     if (!pageRows.length) break;
     for (const x of pageRows) all.set(x.time, x);
     if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
