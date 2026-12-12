@@ -31,10 +31,14 @@ async function candles(interval) {
       x.low <= Math.min(x.open, x.close, x.high)
     ).sort((a,b)=>a.time-b.time);
     if (!pageRows.length) break;
+    const previousSize = all.size;
     for (const x of pageRows) all.set(x.time, x);
-    if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
+    if (all.size === previousSize) break;
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
+    // A short page is not necessarily the end of available history. Continue
+    // backward until TARGET valid unique candles are collected or pagination
+    // makes no progress / the safety page limit is reached.
     endTime = oldest - 1;
     await new Promise(resolve => setTimeout(resolve, 180));
   }
