@@ -6,7 +6,7 @@ const TARGET = 5000;
 const FEE = 0.0006;
 const SLIPPAGE = 0.0002;
 const RISK = 0.01;
-const INTERVALS = ["5m", "15m", "1h"];
+const INTERVALS = ["5m", "15m", "1h", "4h"];
 
 async function candles(interval) {
   const all = new Map();
@@ -30,7 +30,7 @@ async function candles(interval) {
     if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
-    endTime = oldest;
+    endTime = oldest - 1;
     await new Promise(resolve => setTimeout(resolve, 180));
   }
   return [...all.values()].sort((a,b)=>a.time-b.time).slice(-TARGET);
@@ -51,8 +51,8 @@ function rsi(a,p=14) {
   let g=0,l=0;
   for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d);}
   let ag=g/p,al=l/p;
-  out[p]=al===0?100:100-100/(1+ag/al);
-  for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(0,d))/p;al=(al*(p-1)+Math.max(0,-d))/p;out[i]=al===0?100:100-100/(1+ag/al);}
+  out[p]=ag===0&&al===0?50:al===0?100:100-100/(1+ag/al);
+  for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(0,d))/p;al=(al*(p-1)+Math.max(0,-d))/p;out[i]=ag===0&&al===0?50:al===0?100:100-100/(1+ag/al);}
   return out;
 }
 function atrAdx(c,p=14) {
@@ -123,7 +123,7 @@ function simulate(c, ind, mode) {
 const report=[];
 for(const interval of INTERVALS){
   const c=await candles(interval);
-  if(c.length<1000) throw new Error(`Only ${c.length} candles received for ${interval}`);
+  if(c.length<TARGET) throw new Error(`Only ${c.length}/${TARGET} candles received for ${interval}`);
   const ind=indicators(c);
   for(const mode of ["baseline","trend","trend_adx20","trend_adx25","trend_adx30"]){
     report.push({interval,candles:c.length,from:new Date(c[0].time).toISOString(),to:new Date(c.at(-1).time).toISOString(),mode,...simulate(c,ind,mode)});

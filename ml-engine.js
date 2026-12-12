@@ -5,7 +5,7 @@ const panel=()=>document.getElementById('ml-engine-panel');
 const status=msg=>{const e=$('ml-status');if(e)e.textContent=msg};
 const fmt=(n,d=2)=>Number(n).toFixed(d);
 function ema(a,p){if(a.length<p)return null;let v=a.slice(0,p).reduce((x,y)=>x+y,0)/p,k=2/(p+1);for(let i=p;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
-function rsi(a,p=14){if(a.length<=p)return 50;let g=0,l=0;for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d)}g/=p;l/=p;for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(p-1)+Math.max(0,d))/p;l=(l*(p-1)+Math.max(0,-d))/p}return l===0?100:100-100/(1+g/l)}
+function rsi(a,p=14){if(a.length<=p)return 50;let g=0,l=0;for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d)}g/=p;l/=p;for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(p-1)+Math.max(0,d))/p;l=(l*(p-1)+Math.max(0,-d))/p}return g===0&&l===0?50:l===0?100:100-100/(1+g/l)}
 function features(bars,i){
  const c=bars.slice(0,i+1).map(x=>x.close),cur=c.at(-1),e9=ema(c,9),e21=ema(c,21),e50=ema(c,50),e200=ema(c,200);
  if([e9,e21,e50,e200].some(x=>x===null))return null;
@@ -42,13 +42,18 @@ function sigmoid(z){if(z>30)return 1;if(z< -30)return 0;return 1/(1+Math.exp(-z)
 function train(samples){
  const n=samples.length,dim=samples[0].x.length,split=Math.floor(n*.75);
  if(split<150||n-split<50)throw Error('Data berlabel terlalu sedikit untuk pemisahan latih/uji yang layak.');
+ const testStartIndex=samples[split]?.i??Infinity;
+ const trainSamples=samples.slice(0,split).filter(s=>s.i+5<testStartIndex);
+ const testSamples=samples.slice(split);
+ if(trainSamples.length<100||testSamples.length<50)throw Error('Sampel tidak cukup setelah purging batas label masa depan.');
+ // Fit preprocessing exclusively on the retained, purged training rows.
  const mean=Array(dim).fill(0),sd=Array(dim).fill(0);
- for(let i=0;i<split;i++)for(let k=0;k<dim;k++)mean[k]+=samples[i].x[k]/split;
- for(let i=0;i<split;i++)for(let k=0;k<dim;k++)sd[k]+=(samples[i].x[k]-mean[k])**2/split;
+ for(const s of trainSamples)for(let k=0;k<dim;k++)mean[k]+=s.x[k]/trainSamples.length;
+ for(const s of trainSamples)for(let k=0;k<dim;k++)sd[k]+=(s.x[k]-mean[k])**2/trainSamples.length;
  for(let k=0;k<dim;k++)sd[k]=Math.sqrt(sd[k])||1;
  const norm=x=>x.map((v,k)=>(v-mean[k])/sd[k]);
- const data=samples.map(s=>({x:norm(s.x),y:s.y}));
- const trainSet=data.slice(0,split),testSet=data.slice(split);
+ const trainSet=trainSamples.map(s=>({x:norm(s.x),y:s.y}));
+ const testSet=testSamples.map(s=>({x:norm(s.x),y:s.y}));
  let w=Array(dim).fill(0),b=0;const epochs=450,lr=.035,lambda=.001;
  for(let ep=0;ep<epochs;ep++){
   const gw=Array(dim).fill(0);let gb=0;
@@ -108,10 +113,16 @@ async function run(){
  finally{btn.disabled=false}
 }
 function predictFromBars(raw){
- try{const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');if(!m||m.version!==1)return {ready:false};
- const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(x=>[x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time);
+ try{const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');
+ const validArray=a=>Array.isArray(a)&&a.length===12&&a.every(Number.isFinite);
+ if(!m||m.version!==1||m.features!==12||!validArray(m.weights)||!validArray(m.mean)||!validArray(m.sd)||m.sd.some(v=>v<=0)||!Number.isFinite(m.bias)||!Number.isFinite(m.threshold)||m.threshold<=0.5||m.threshold>=1||!Number.isFinite(Date.parse(m.trainedAt)))return {ready:false};
+ if(!Array.isArray(raw)||raw.length<205)return {ready:false};
+  const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)}));
+  // Reject malformed or out-of-order input; never sort it into apparently valid market data.
+  if(bars.length<205||bars.some((x,i)=>!([x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.time>0&&x.open>0&&x.close>0&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))||(i>0&&x.time<=bars[i-1].time)))return {ready:false};
  const x=features(bars,bars.length-2);if(!x)return {ready:false};
- const z=m.weights.reduce((a,v,k)=>a+v*((x[k]-m.mean[k])/m.sd[k]),m.bias),p=sigmoid(z);
+ if(!x||!validArray(m.weights)||x.length!==12)return {ready:false};
+ const z=m.weights.reduce((a,v,k)=>a+v*((x[k]-m.mean[k])/m.sd[k]),m.bias);if(!Number.isFinite(z))return {ready:false};const p=sigmoid(z);
  return {ready:true,probability:p,signal:p>=m.threshold?'BUY':p<=1-m.threshold?'SELL':'NO TRADE'};
  }catch(e){return {ready:false}}
 }
