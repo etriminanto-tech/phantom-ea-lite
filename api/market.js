@@ -27,7 +27,7 @@ export default async function handler(req, res) {
     }
     const rawLimit = req.query.limit;
     const limitText = rawLimit === undefined || rawLimit === "" ? "100" : String(rawLimit);
-    if (!/^\\d+$/.test(limitText)) {
+    if (!/^\d+$/.test(limitText)) {
       return res.status(400).json({ ok: false, error: "Invalid limit" });
     }
     const parsedLimit = Number(limitText);
@@ -40,7 +40,7 @@ export default async function handler(req, res) {
     let endTime;
     if (rawEndTime !== undefined && rawEndTime !== "") {
       const endTimeText = String(rawEndTime);
-      if (!/^\\d+$/.test(endTimeText)) {
+      if (!/^\d+$/.test(endTimeText)) {
         return res.status(400).json({ ok: false, error: "Invalid endTime" });
       }
       endTime = Number(endTimeText);
