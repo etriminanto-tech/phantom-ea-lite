@@ -132,7 +132,8 @@ function predictFromBars(raw){
   return {ready:true,probability:p,signal:p>=m.threshold?'BUY':p<=1-m.threshold?'SELL':'NO TRADE'};
  }catch(e){return {ready:false}}
 }
-window.__phantomMLPredict=predictFromBars;\nwindow.__phantomMLPurgedSplit=purgedTrainingSplit;
+window.__phantomMLPredict=predictFromBars;
+window.__phantomMLPurgedSplit=purgedTrainingSplit;
 window.__phantomTrainML=run;
 document.addEventListener('DOMContentLoaded',()=>{
  if(!$('ml-train'))return;
