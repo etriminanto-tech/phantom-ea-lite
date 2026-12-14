@@ -108,11 +108,18 @@ async function run(){
  finally{btn.disabled=false}
 }
 function predictFromBars(raw){
- try{const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');if(!m||m.version!==1)return {ready:false};
- const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(x=>[x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time);
- const x=features(bars,bars.length-2);if(!x)return {ready:false};
- const z=m.weights.reduce((a,v,k)=>a+v*((x[k]-m.mean[k])/m.sd[k]),m.bias),p=sigmoid(z);
- return {ready:true,probability:p,signal:p>=m.threshold?'BUY':p<=1-m.threshold?'SELL':'NO TRADE'};
+ try{
+  const m=JSON.parse(localStorage.getItem('phantom-ml-model-v1')||'null');
+  const validArray=a=>Array.isArray(a)&&a.length===12&&a.every(Number.isFinite);
+  if(!m||m.version!==1||m.features!==12||!validArray(m.weights)||!validArray(m.mean)||!validArray(m.sd)||m.sd.some(v=>v<=0)||!Number.isFinite(m.bias)||!Number.isFinite(m.threshold)||m.threshold<=0.5||m.threshold>=1||!Number.isFinite(Date.parse(m.trainedAt)))return {ready:false};
+  if(!Array.isArray(raw)||raw.length<205)return {ready:false};
+  const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)}));
+  if(bars.some((x,i)=>!([x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.time>0&&x.open>0&&x.close>0&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))||(i>0&&x.time<=bars[i-1].time)))return {ready:false};
+  const x=features(bars,bars.length-2);if(!x||x.length!==12||!x.every(Number.isFinite))return {ready:false};
+  const z=m.weights.reduce((a,v,k)=>a+v*((x[k]-m.mean[k])/m.sd[k]),m.bias);
+  if(!Number.isFinite(z))return {ready:false};
+  const p=sigmoid(z);
+  return {ready:true,probability:p,signal:p>=m.threshold?'BUY':p<=1-m.threshold?'SELL':'NO TRADE'};
  }catch(e){return {ready:false}}
 }
 window.__phantomMLPredict=predictFromBars;
