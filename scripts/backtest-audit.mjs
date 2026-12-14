@@ -6,7 +6,7 @@ const TARGET = 5000;
 const FEE = 0.0006;
 const SLIPPAGE = 0.0002;
 const RISK = 0.01;
-const INTERVALS = ["5m", "15m", "1h"];
+const INTERVALS = ["5m", "15m", "1h", "4h"];
 
 async function candles(interval) {
   const all = new Map();
@@ -24,13 +24,19 @@ async function candles(interval) {
     const pageRows = body.data.map(x => ({
       time: Number(x.time), open: Number(x.open), high: Number(x.high),
       low: Number(x.low), close: Number(x.close)
-    })).filter(x => Object.values(x).every(Number.isFinite)).sort((a,b)=>a.time-b.time);
+    })).filter(x =>
+      Object.values(x).every(Number.isFinite) &&
+      x.time > 0 && x.open > 0 && x.high > 0 && x.low > 0 && x.close > 0 &&
+      x.high >= Math.max(x.open, x.close, x.low) &&
+      x.low <= Math.min(x.open, x.close, x.high)
+    ).sort((a,b)=>a.time-b.time);
     if (!pageRows.length) break;
+    const previousSize = all.size;
     for (const x of pageRows) all.set(x.time, x);
-    if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
+    if (all.size === previousSize) break;
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
-    endTime = oldest;
+    endTime = oldest - 1;
     await new Promise(resolve => setTimeout(resolve, 180));
   }
   return [...all.values()].sort((a,b)=>a.time-b.time).slice(-TARGET);
@@ -123,7 +129,7 @@ function simulate(c, ind, mode) {
 const report=[];
 for(const interval of INTERVALS){
   const c=await candles(interval);
-  if(c.length<1000) throw new Error(`Only ${c.length} candles received for ${interval}`);
+  if(c.length<TARGET) throw new Error(`Only ${c.length}/${TARGET} valid candles received for ${interval}`);
   const ind=indicators(c);
   for(const mode of ["baseline","trend","trend_adx20","trend_adx25","trend_adx30"]){
     report.push({interval,candles:c.length,from:new Date(c[0].time).toISOString(),to:new Date(c.at(-1).time).toISOString(),mode,...simulate(c,ind,mode)});
