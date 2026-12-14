@@ -72,7 +72,7 @@ function train(samples,horizon=4){
  for(const row of testSet){const p=probNormalized(row.x),pred=p>=.5?1:0;if(pred===row.y)correct++;if(pred&&row.y)tp++;else if(pred&&!row.y)fp++;else if(!pred&&row.y)fn++;else tn++;loss+=-(row.y*Math.log(Math.max(p,1e-9))+(1-row.y)*Math.log(Math.max(1-p,1e-9)))}
  let equity=1,peak=1,maxDD=0,trades=0,wins=0,lastExitIndex=-1;const fee=.0016;
  for(let j=0;j<testSet.length;j++){
-  const row=samples[split+j],entryIndex=row.i+1,exitIndex=row.i+5;
+  const row=samples[boundary+j],entryIndex=row.i+1,exitIndex=row.i+5;
   if(entryIndex<=lastExitIndex)continue;
   const p=probRaw(row.x);if(p<.58&&p>.42)continue;
   const entry=barsForSimulation[entryIndex]?.open,exit=barsForSimulation[exitIndex]?.close;
