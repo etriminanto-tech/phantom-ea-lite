@@ -28,7 +28,7 @@ for(const value of ["123abc","1.5","-10","9007199254740992"]) {
 assert.equal((await request({type:"kline",limit:"10"})).status,200);
 assert.equal((await request({type:"kline",limit:"200",endTime:"1700000000000"})).status,200);
 assert.equal((await request({type:"kline",limit:"10"},"POST")).status,405);
-console.log("Market API validation: 14 assertions passed; invalid inputs made no upstream requests.");
+console.log("Market API validation: 13 assertions passed; invalid inputs made no upstream requests.");
 
 // Exercise the actual browser ML predictor with a valid synthetic model and candles.
 const mlSource=fs.readFileSync(new URL("../ml-engine.js",import.meta.url),"utf8");
@@ -53,4 +53,4 @@ for(const invalid of [
  {...model,trainedAt:"not-a-date"}
 ]){stored=invalid;assert.equal(predict(bars).ready,false)}
 stored=model;
-console.log("ML inference guards: 10 assertions passed.");
+console.log("ML inference guards: 11 assertions passed.");
