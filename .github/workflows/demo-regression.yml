@@ -1,0 +1,26 @@
+name: Demo regression tests
+
+on:
+  push:
+    branches:
+      - fix/demo-readiness-regression-guards
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  demo-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run offline API and ML regression tests
+        run: node scripts/test-demo-regression.mjs
