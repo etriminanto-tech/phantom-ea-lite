@@ -54,3 +54,14 @@ for(const invalid of [
 ]){stored=invalid;assert.equal(predict(bars).ready,false)}
 stored=model;
 console.log("ML inference guards: 10 assertions passed.");
+
+const splitFn=window.__phantomMLPurgedSplit;
+const samples=Array.from({length:20},(_,i)=>({i:i*2,x:[i],y:i%2}));
+const part=splitFn(samples,15,4);
+assert.equal(part.testSamples.length,5);
+assert.equal(part.testStartIndex,30);
+assert.equal(part.trainSamples.every(s=>s.i+5<30),true);
+assert.equal(part.purged,3);
+assert.equal(part.trainSamples.length,12);
+assert.equal(splitFn(samples,20,4).trainSamples.length,0);
+console.log("ML chronological label purging: 6 assertions passed.");
