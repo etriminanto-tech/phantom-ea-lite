@@ -53,4 +53,4 @@ for(const invalid of [
  {...model,trainedAt:"not-a-date"}
 ]){stored=invalid;assert.equal(predict(bars).ready,false)}
 stored=model;
-console.log("ML inference guards: 11 assertions passed.");
+console.log("ML inference guards: 10 assertions passed.");
