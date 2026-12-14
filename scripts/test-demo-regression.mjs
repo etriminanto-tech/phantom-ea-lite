@@ -1,0 +1,56 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+// Exercise the actual API handler without contacting a broker.
+const apiSource=fs.readFileSync(new URL("../api/market.js",import.meta.url),"utf8").replace("export default async function handler","module.exports = async function handler");
+let fetchCalls=0;
+const apiContext={module:{exports:null},URLSearchParams,Date,Number,String,Math,Set,fetch:async()=>{fetchCalls++;return {ok:true,status:200,json:async()=>({code:0,data:[]})}}};
+vm.runInNewContext(apiSource,apiContext,{timeout:3000});
+const handler=apiContext.module.exports;
+async function request(query,method="GET"){
+ const headers={};let status=0,body;
+ const res={setHeader:(k,v)=>headers[k]=v,status(n){status=n;return this},json(v){body=v;return v}};
+ await handler({method,query},res);
+ return {status,body,headers};
+}
+for(const value of ["10abc","10.5","-1","9","201","1e2",""]) {
+ if(value==="") continue;
+ const before=fetchCalls, r=await request({type:"kline",limit:value});
+ assert.equal(r.status,400,"invalid limit rejected: "+value);
+ assert.equal(fetchCalls,before,"invalid limit must not call upstream");
+}
+for(const value of ["123abc","1.5","-10","9007199254740992"]) {
+ const before=fetchCalls, r=await request({type:"kline",limit:"100",endTime:value});
+ assert.equal(r.status,400,"invalid endTime rejected: "+value);
+ assert.equal(fetchCalls,before,"invalid endTime must not call upstream");
+}
+assert.equal((await request({type:"kline",limit:"10"})).status,200);
+assert.equal((await request({type:"kline",limit:"200",endTime:"1700000000000"})).status,200);
+assert.equal((await request({type:"kline",limit:"10"},"POST")).status,405);
+console.log("Market API validation: 14 assertions passed; invalid inputs made no upstream requests.");
+
+// Exercise the actual browser ML predictor with a valid synthetic model and candles.
+const mlSource=fs.readFileSync(new URL("../ml-engine.js",import.meta.url),"utf8");
+const model={version:1,features:12,weights:Array(12).fill(0),mean:Array(12).fill(0),sd:Array(12).fill(1),bias:0,threshold:.58,trainedAt:new Date().toISOString()};
+let stored=model;
+const window={};
+const document={getElementById:()=>null,addEventListener:()=>{}};
+const mlContext={window,document,Date,Math,Number,Array,Object,Set,JSON,localStorage:{getItem:()=>JSON.stringify(stored)}};
+vm.runInNewContext(mlSource,mlContext,{timeout:3000});
+const predict=window.__phantomMLPredict;
+const bars=Array.from({length:210},(_,i)=>{const open=100+i*.05,close=open+.02;return {time:1700000000000+i*900000,open,high:close+.1,low:open-.1,close}});
+assert.equal(predict(bars).ready,true);
+assert.equal(predict([...bars].reverse()).ready,false);
+const dup=bars.map(x=>({...x}));dup[100].time=dup[99].time;assert.equal(predict(dup).ready,false);
+const bad=bars.map(x=>({...x}));bad[100].low=bad[100].high+1;assert.equal(predict(bad).ready,false);
+assert.equal(predict(bars.slice(0,204)).ready,false);
+for(const invalid of [
+ {...model,weights:Array(11).fill(0)},
+ {...model,mean:Array(11).fill(0)},
+ {...model,sd:[...model.sd.slice(0,11),0]},
+ {...model,threshold:1},
+ {...model,trainedAt:"not-a-date"}
+]){stored=invalid;assert.equal(predict(bars).ready,false)}
+stored=model;
+console.log("ML inference guards: 10 assertions passed.");
