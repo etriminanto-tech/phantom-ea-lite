@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
+import { validateCandlePage, validateCandleSeries } from "./candle-integrity.mjs";
 
 // Exercise the actual API handler without contacting a broker.
 const apiSource=fs.readFileSync(new URL("../api/market.js",import.meta.url),"utf8").replace("export default async function handler","module.exports = async function handler");
@@ -71,3 +72,20 @@ assert.equal(part.purged,2);
 assert.equal(part.trainSamples.length,13);
 assert.equal(splitFn(samples,20,4).trainSamples.length,0);
 console.log("ML chronological label purging: 6 assertions passed.");
+
+
+// Exercise strict historical candle integrity guards without network access.
+const interval = "15m";
+const step = 900000;
+const validSeries = Array.from({length:5},(_,i)=>({
+ time:1700000000000+i*step,open:100+i,high:102+i,low:99+i,close:101+i
+}));
+assert.equal(validateCandlePage(validSeries,interval),true);
+assert.equal(validateCandleSeries(validSeries,interval),true);
+assert.throws(()=>validateCandlePage([...validSeries,{...validSeries[2]}],interval),/duplicate/i);
+assert.throws(()=>validateCandlePage([{...validSeries[0],high:98}],interval),/OHLC/i);
+assert.throws(()=>validateCandlePage([{...validSeries[0],time:0}],interval),/timestamp/i);
+assert.throws(()=>validateCandleSeries([validSeries[0],{...validSeries[1],time:validSeries[1].time+step}],interval),/gap/i);
+assert.throws(()=>validateCandleSeries([validSeries[0],validSeries[0]],interval),/duplicate/i);
+assert.throws(()=>validateCandleSeries([...validSeries].reverse(),interval),/chronological/i);
+console.log("Backtest candle integrity: 8 assertions passed.");
