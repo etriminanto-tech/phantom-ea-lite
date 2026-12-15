@@ -52,6 +52,7 @@ async function getBars(){
   status('Mengunduh data historis: '+Math.min(all.length,target)+' / '+target+' candle…');
  }
  if(all.length<target)throw Error('Data historis tidak lengkap: '+all.length+'/'+target+' candle valid.');
+ all.sort((a,b)=>a.time-b.time);
  const checked=validateBars(all);if(!checked.ok)throw Error('Data historis ditolak: '+checked.error);
  return checked.bars.slice(-target);
 }
