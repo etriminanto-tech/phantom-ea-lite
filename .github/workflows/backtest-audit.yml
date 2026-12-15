@@ -42,10 +42,11 @@ jobs:
       - name: Prepare report folder
         run: mkdir -p audit-output
       - name: Run historical strategy audit
-        run: node scripts/backtest-audit.mjs | tee audit-output/console.txt
+        run: node scripts/backtest-audit.mjs
       - name: Upload audit report
         uses: actions/upload-artifact@v4
         with:
           name: phantom-ea-strategy-audit
           path: audit-output/
           retention-days: 14
+          if-no-files-found: error
