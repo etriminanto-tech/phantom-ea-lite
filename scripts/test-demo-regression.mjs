@@ -40,6 +40,12 @@ const mlContext={window,document,Date,Math,Number,Array,Object,Set,JSON,localSto
 vm.runInNewContext(mlSource,mlContext,{timeout:3000});
 const predict=window.__phantomMLPredict;
 const bars=Array.from({length:210},(_,i)=>{const open=100+i*.05,close=open+.02;return {time:1700000000000+i*900000,open,high:close+.1,low:open-.1,close}});
+const validateBars=window.__phantomMLValidateBars;
+assert.equal(validateBars(bars).ok,true);
+const gapBars=bars.map(x=>({...x}));gapBars[100].time+=900000;assert.equal(validateBars(gapBars).ok,false);
+const duplicateBars=bars.map(x=>({...x}));duplicateBars[100].time=duplicateBars[99].time;assert.equal(validateBars(duplicateBars).ok,false);
+const invalidOhlc=bars.map(x=>({...x}));invalidOhlc[100].low=invalidOhlc[100].high+1;assert.equal(validateBars(invalidOhlc).ok,false);
+assert.equal(validateBars(bars.slice(1)).ok,true);
 assert.equal(predict(bars).ready,true);
 assert.equal(predict([...bars].reverse()).ready,false);
 const dup=bars.map(x=>({...x}));dup[100].time=dup[99].time;assert.equal(predict(dup).ready,false);
@@ -53,7 +59,7 @@ for(const invalid of [
  {...model,trainedAt:"not-a-date"}
 ]){stored=invalid;assert.equal(predict(bars).ready,false)}
 stored=model;
-console.log("ML inference guards: 10 assertions passed.");
+console.log("ML inference and candle integrity guards: 15 assertions passed.");
 
 const splitFn=window.__phantomMLPurgedSplit;
 const samples=Array.from({length:20},(_,i)=>({i:i*2,x:[i],y:i%2}));
