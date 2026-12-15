@@ -36,7 +36,10 @@ async function candles(interval) {
     }
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
-    endTime = oldest - 1;
+    // Bitunix endTime is an exclusive bound. Use the candle's aligned open
+    // time itself so the next page starts strictly before it without shifting
+    // the request off the documented interval boundary.
+    endTime = oldest;
     await new Promise(resolve => setTimeout(resolve, 180));
   }
   const ordered = [...all.values()].sort((a,b)=>a.time-b.time);
