@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { validateCandlePage, validateCandleSeries, intervalMilliseconds } from "./candle-integrity.mjs";
 
 const BASE = "https://fapi.bitunix.com/api/v1/futures/market/kline";
 const SYMBOL = "BTCUSDT";
@@ -24,22 +25,22 @@ async function candles(interval) {
     const pageRows = body.data.map(x => ({
       time: Number(x.time), open: Number(x.open), high: Number(x.high),
       low: Number(x.low), close: Number(x.close)
-    })).filter(x =>
-      Object.values(x).every(Number.isFinite) &&
-      x.time > 0 && x.open > 0 && x.high > 0 && x.low > 0 && x.close > 0 &&
-      x.high >= Math.max(x.open, x.close, x.low) &&
-      x.low <= Math.min(x.open, x.close, x.high)
-    ).sort((a,b)=>a.time-b.time);
-    if (!pageRows.length) break;
-    const previousSize = all.size;
-    for (const x of pageRows) all.set(x.time, x);
-    if (all.size === previousSize) break;
+    }));
+    validateCandlePage(pageRows, interval);
+    if (!pageRows.length) throw new Error(`Empty candle page for ${interval}`);
+    pageRows.sort((a,b)=>a.time-b.time);
+    for (const x of pageRows) {
+      if (all.has(x.time)) throw new Error(`Duplicate candle timestamp across pages for ${interval}: ${x.time}`);
+      all.set(x.time, x);
+    }
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
     endTime = oldest - 1;
     await new Promise(resolve => setTimeout(resolve, 180));
   }
-  return [...all.values()].sort((a,b)=>a.time-b.time).slice(-TARGET);
+  const ordered = [...all.values()].sort((a,b)=>a.time-b.time);
+  validateCandleSeries(ordered, interval);
+  return ordered.slice(-TARGET);
 }
 
 function ema(a, p) {
