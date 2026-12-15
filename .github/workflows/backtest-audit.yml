@@ -1,17 +1,39 @@
 name: Phantom EA strategy audit
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/backtest-audit.mjs"
+      - "scripts/backtest-split.mjs"
+      - "scripts/test-backtest-split.mjs"
+      - "scripts/candle-integrity.mjs"
+      - ".github/workflows/backtest-audit.yml"
   push:
     branches: [main]
     paths:
       - "scripts/backtest-audit.mjs"
+      - "scripts/backtest-split.mjs"
+      - "scripts/test-backtest-split.mjs"
+      - "scripts/candle-integrity.mjs"
       - ".github/workflows/backtest-audit.yml"
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  audit:
+  split-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test chronological train-validation-holdout boundaries
+        run: node scripts/test-backtest-split.mjs
+  audit:
+    needs: split-regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
