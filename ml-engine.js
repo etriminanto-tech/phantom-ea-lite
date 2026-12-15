@@ -20,23 +20,40 @@ function features(bars,i){
  const sd=Math.sqrt(vol.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(1,vol.length));
  return [ret(1),ret(4),ret(12),(e9/e21)-1,(e50/e200)-1,(cur/e200)-1,(rr-50)/50,(macd-pm)/cur,macd/cur,atr/cur,(cur-lo)/Math.max(1e-12,hi-lo),sd];
 }
+function validateBars(raw, intervalMs=900000){
+ if(!Array.isArray(raw)||raw.length===0)return {ok:false,error:'Data candle kosong'};
+ const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)}));
+ for(let i=0;i<bars.length;i++){
+  const x=bars[i];
+  if(![x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)||x.time<=0||x.open<=0||x.close<=0||x.low<=0||x.high<=0||x.high<Math.max(x.open,x.close,x.low)||x.low>Math.min(x.open,x.close,x.high))
+   return {ok:false,error:'OHLC candle tidak valid pada indeks '+i};
+  if(i>0){
+   const delta=x.time-bars[i-1].time;
+   if(delta<=0)return {ok:false,error:'Timestamp duplikat atau tidak kronologis pada indeks '+i};
+   if(delta!==intervalMs)return {ok:false,error:'Celah timeframe terdeteksi pada indeks '+i};
+  }
+ }
+ return {ok:true,bars};
+}
 async function getBars(){
  const target=5000,all=[],seen=new Set();let endTime=null,pages=0;
  while(all.length<target&&pages<28){
   const p=new URLSearchParams({type:'kline',symbol:'BTCUSDT',interval:'15m',limit:'200'});if(endTime)p.set('endTime',String(endTime));
   const res=await fetch('/api/market?'+p.toString(),{cache:'no-store'});if(!res.ok)throw Error('API candle HTTP '+res.status);
   const j=await res.json();if(!j.ok||!Array.isArray(j.data))throw Error(j.error||'Format data candle salah');
-  const page=j.data.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)}))
-   .filter(x=>Number.isFinite(x.time)&&x.time>0&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))
-   .sort((a,b)=>a.time-b.time);
-  if(!page.length)break;
-  for(const x of page)if(!seen.has(x.time)){seen.add(x.time);all.push(x)}
-  all.sort((a,b)=>a.time-b.time);pages++;
+  const rawPage=j.data.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).sort((a,b)=>a.time-b.time);
+  if(!rawPage.length)break;
+  const checkedPage=validateBars(rawPage);if(!checkedPage.ok)throw Error('Data historis ditolak: '+checkedPage.error);
+  const page=checkedPage.bars;
+  for(const x of page){if(seen.has(x.time))throw Error('Timestamp candle duplikat antarhalaman');seen.add(x.time);all.push(x)}
+  pages++;
   const oldest=page[0].time;if(all.length>=target||page.length<200||!Number.isFinite(oldest))break;
   endTime=oldest-1;
   status('Mengunduh data historis: '+Math.min(all.length,target)+' / '+target+' candle…');
  }
- return all.slice(-target);
+ if(all.length<target)throw Error('Data historis tidak lengkap: '+all.length+'/'+target+' candle valid.');
+ const checked=validateBars(all);if(!checked.ok)throw Error('Data historis ditolak: '+checked.error);
+ return checked.bars.slice(-target);
 }
 function sigmoid(z){if(z>30)return 1;if(z< -30)return 0;return 1/(1+Math.exp(-z))}
 function purgedTrainingSplit(samples, split, horizon=4){
@@ -133,6 +150,7 @@ function predictFromBars(raw){
  }catch(e){return {ready:false}}
 }
 window.__phantomMLPredict=predictFromBars;
+window.__phantomMLValidateBars=validateBars;
 window.__phantomMLPurgedSplit=purgedTrainingSplit;
 window.__phantomTrainML=run;
 document.addEventListener('DOMContentLoaded',()=>{
