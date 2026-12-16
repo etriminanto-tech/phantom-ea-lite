@@ -20,7 +20,7 @@ function validateCandle(candle) {
   if (open <= 0 || high <= 0 || low <= 0 || close <= 0 ||
       high < Math.max(open, close, low) ||
       low > Math.min(open, close, high)) {
-    throw new Error("Invalid OHLC candle bounds");
+    throw new Error(`Invalid OHLC candle bounds at ${time}: open=${open}, high=${high}, low=${low}, close=${close}`);
   }
 }
 
