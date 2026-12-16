@@ -84,6 +84,8 @@ assert.equal(validateCandlePage(validSeries,interval),true);
 assert.equal(validateCandleSeries(validSeries,interval),true);
 assert.throws(()=>validateCandlePage([...validSeries,{...validSeries[2]}],interval),/duplicate/i);
 assert.throws(()=>validateCandlePage([{...validSeries[0],high:98}],interval),/OHLC/i);
+// Regression for the exact malformed upstream candle observed in the historical audit.
+assert.throws(()=>validateCandlePage([{time:1797316200000,open:44054.8,high:44196.2,low:44057,close:44087.9}],"5m"),/OHLC/i);
 assert.throws(()=>validateCandlePage([{...validSeries[0],time:0}],interval),/timestamp/i);
 assert.throws(()=>validateCandleSeries([validSeries[0],{...validSeries[1],time:validSeries[1].time+step}],interval),/gap/i);
 assert.throws(()=>validateCandleSeries([validSeries[0],validSeries[0]],interval),/duplicate/i);
