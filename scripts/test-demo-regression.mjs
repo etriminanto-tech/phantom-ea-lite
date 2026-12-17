@@ -91,6 +91,8 @@ assert.throws(()=>validateCandlePage([{time:1797316200000,open:44054.8,high:4419
 assert.throws(()=>validateCandlePage([{time:1797423000000,open:44001.9,high:44083,low:44002,close:44046.9}],"5m"),/OHLC/i);
 // Regression for the third malformed upstream candle observed by the latest audit.
 assert.throws(()=>validateCandlePage([{time:1797461700000,open:43879,high:44016,low:43879.2,close:43895.8}],"5m"),/OHLC/i);
+// Regression for the fourth malformed upstream candle observed on 2026-12-17.
+assert.throws(()=>validateCandlePage([{time:1797502800000,open:45229.6,high:45228.2,low:45164.6,close:45171.2}],"5m"),/OHLC/i);
 assert.throws(()=>validateCandlePage([{...validSeries[0],time:0}],interval),/timestamp/i);
 assert.throws(()=>validateCandleSeries([validSeries[0],{...validSeries[1],time:validSeries[1].time+step}],interval),/gap/i);
 assert.throws(()=>validateCandleSeries([validSeries[0],validSeries[0]],interval),/duplicate/i);
