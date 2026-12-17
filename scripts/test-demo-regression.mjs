@@ -49,6 +49,7 @@ const invalidOhlc=bars.map(x=>({...x}));invalidOhlc[100].low=invalidOhlc[100].hi
 assert.equal(validateBars(bars.slice(1)).ok,true);
 assert.equal(predict(bars).ready,true);
 assert.equal(predict([...bars].reverse()).ready,false);
+const predictorGap=bars.map(x=>({...x}));predictorGap[100].time+=900000;assert.equal(predict(predictorGap).ready,false);
 const dup=bars.map(x=>({...x}));dup[100].time=dup[99].time;assert.equal(predict(dup).ready,false);
 const bad=bars.map(x=>({...x}));bad[100].low=bad[100].high+1;assert.equal(predict(bad).ready,false);
 assert.equal(predict(bars.slice(0,204)).ready,false);
