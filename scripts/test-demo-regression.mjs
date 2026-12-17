@@ -61,7 +61,7 @@ for(const invalid of [
  {...model,trainedAt:"not-a-date"}
 ]){stored=invalid;assert.equal(predict(bars).ready,false)}
 stored=model;
-console.log("ML inference and candle integrity guards: 15 assertions passed.");
+console.log("ML inference and candle integrity guards: 16 assertions passed.");
 
 const splitFn=window.__phantomMLPurgedSplit;
 const samples=Array.from({length:20},(_,i)=>({i:i*2,x:[i],y:i%2}));
