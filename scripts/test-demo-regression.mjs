@@ -89,8 +89,10 @@ assert.throws(()=>validateCandlePage([{...validSeries[0],high:98}],interval),/OH
 assert.throws(()=>validateCandlePage([{time:1797316200000,open:44054.8,high:44196.2,low:44057,close:44087.9}],"5m"),/OHLC/i);
 // Regression for the second distinct malformed candle found after pagination was fixed.
 assert.throws(()=>validateCandlePage([{time:1797423000000,open:44001.9,high:44083,low:44002,close:44046.9}],"5m"),/OHLC/i);
+// Regression for the third malformed upstream candle observed by the latest audit.
+assert.throws(()=>validateCandlePage([{time:1797461700000,open:43879,high:44016,low:43879.2,close:43895.8}],"5m"),/OHLC/i);
 assert.throws(()=>validateCandlePage([{...validSeries[0],time:0}],interval),/timestamp/i);
 assert.throws(()=>validateCandleSeries([validSeries[0],{...validSeries[1],time:validSeries[1].time+step}],interval),/gap/i);
 assert.throws(()=>validateCandleSeries([validSeries[0],validSeries[0]],interval),/duplicate/i);
 assert.throws(()=>validateCandleSeries([...validSeries].reverse(),interval),/chronological/i);
-console.log("Backtest candle integrity: 10 assertions passed.");
+console.log("Backtest candle integrity: 11 assertions passed.");
