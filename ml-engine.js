@@ -48,7 +48,8 @@ async function getBars(){
   for(const x of page){if(seen.has(x.time))throw Error('Timestamp candle duplikat antarhalaman');seen.add(x.time);all.push(x)}
   pages++;
   const oldest=page[0].time;if(all.length>=target||page.length<200||!Number.isFinite(oldest))break;
-  endTime=oldest-1;
+  // Bitunix endTime is exclusive; use the aligned open time itself for the prior page.
+  endTime=oldest;
   status('Mengunduh data historis: '+Math.min(all.length,target)+' / '+target+' candle…');
  }
  if(all.length<target)throw Error('Data historis tidak lengkap: '+all.length+'/'+target+' candle valid.');
