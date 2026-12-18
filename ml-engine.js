@@ -118,7 +118,7 @@ async function run(){
   if(samples.length<250)throw Error('Label arah valid hanya '+samples.length+'. Tambahkan data historis atau coba lagi nanti.');
   status('Melatih logistic regression dan menguji data kronologis yang tidak dipakai saat pelatihan…');
   const model=train(samples);
-  const latest=features(bars,bars.length-2);
+  const latest=features(bars,bars.length-1);
   if(!latest)throw Error('Fitur candle terbaru tidak tersedia.');
   const z=model.w.reduce((a,v,k)=>a+v*((latest[k]-model.mean[k])/model.sd[k]),model.b);
   const p=sigmoid(z),signal=p>=model.threshold?'BUY (simulasi)':p<=1-model.threshold?'SELL (simulasi)':'NO TRADE';
@@ -144,7 +144,7 @@ function predictFromBars(raw){
   if(!Array.isArray(raw)||raw.length<205)return {ready:false};
   const bars=raw.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)}));
   if(bars.some((x,i)=>!([x.time,x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.time>0&&x.open>0&&x.close>0&&x.low>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high))||(i>0&&(x.time<=bars[i-1].time||x.time-bars[i-1].time!==900000))))return {ready:false};
-  const x=features(bars,bars.length-2);if(!x||x.length!==12||!x.every(Number.isFinite))return {ready:false};
+  const x=features(bars,bars.length-1);if(!x||x.length!==12||!x.every(Number.isFinite))return {ready:false};
   const z=m.weights.reduce((a,v,k)=>a+v*((x[k]-m.mean[k])/m.sd[k]),m.bias);
   if(!Number.isFinite(z))return {ready:false};
   const p=sigmoid(z);
