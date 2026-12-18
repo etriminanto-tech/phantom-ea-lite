@@ -102,4 +102,6 @@ assert.throws(()=>validateCandlePage([{time:1797542700000,open:45910.8,high:4599
 // Regression for the two additional malformed Bitunix BTCUSDT 5m candles captured in audit run #67 on 2026-12-18.
 assert.throws(()=>validateCandlePage([{time:1797590400000,open:44340,high:44487,low:44342.7,close:44477}],"5m"),/OHLC/i);
 assert.throws(()=>validateCandlePage([{time:1797561000000,open:44682.6,high:44680.5,low:44377.3,close:44499.9}],"5m"),/OHLC/i);
+// Regression for the third malformed candle captured in the 2026-12-18 audit #68 raw response.
+assert.throws(()=>validateCandlePage([{time:1797612900000,open:45642.4,high:45630.2,low:45433.3,close:45449.2}],"5m"),/OHLC/i);
 console.log("Backtest candle integrity: 14 assertions passed.");
