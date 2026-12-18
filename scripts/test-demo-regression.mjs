@@ -97,4 +97,6 @@ assert.throws(()=>validateCandlePage([{...validSeries[0],time:0}],interval),/tim
 assert.throws(()=>validateCandleSeries([validSeries[0],{...validSeries[1],time:validSeries[1].time+step}],interval),/gap/i);
 assert.throws(()=>validateCandleSeries([validSeries[0],validSeries[0]],interval),/duplicate/i);
 assert.throws(()=>validateCandleSeries([...validSeries].reverse(),interval),/chronological/i);
-console.log("Backtest candle integrity: 11 assertions passed.");
+// Regression for the fifth malformed historical candle observed in audit run #64 on 2026-12-18.
+assert.throws(()=>validateCandlePage([{time:1797542700000,open:45910.8,high:45995.6,low:45912.6,close:45987}],"5m"),/OHLC/i);
+console.log("Backtest candle integrity: 12 assertions passed.");
