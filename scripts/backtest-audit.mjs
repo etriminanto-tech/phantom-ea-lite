@@ -1,4 +1,6 @@
 import fs from "node:fs/promises";
+import { validateCandlePage, validateCandleSeries } from "./candle-integrity.mjs";
+import { chronologicalSplit } from "./backtest-split.mjs";
 
 const BASE = "https://fapi.bitunix.com/api/v1/futures/market/kline";
 const SYMBOL = "BTCUSDT";
@@ -6,7 +8,7 @@ const TARGET = 5000;
 const FEE = 0.0006;
 const SLIPPAGE = 0.0002;
 const RISK = 0.01;
-const INTERVALS = ["5m", "15m", "1h"];
+const INTERVALS = ["5m", "15m", "1h", "4h"];
 
 async function candles(interval) {
   const all = new Map();
@@ -24,16 +26,42 @@ async function candles(interval) {
     const pageRows = body.data.map(x => ({
       time: Number(x.time), open: Number(x.open), high: Number(x.high),
       low: Number(x.low), close: Number(x.close)
-    })).filter(x => Object.values(x).every(Number.isFinite)).sort((a,b)=>a.time-b.time);
-    if (!pageRows.length) break;
-    for (const x of pageRows) all.set(x.time, x);
-    if (pageRows.length < Math.min(200, TARGET - all.size + pageRows.length)) break;
+    }));
+    try {
+      validateCandlePage(pageRows, interval);
+    } catch (error) {
+      await fs.mkdir("audit-output", { recursive: true });
+      await fs.writeFile(
+        "audit-output/failure.json",
+        JSON.stringify({
+          status: "failed",
+          interval,
+          symbol: SYMBOL,
+          request: Object.fromEntries(u.searchParams.entries()),
+          capturedAt: new Date().toISOString(),
+          error: error.message,
+          rawResponse: body
+        }, null, 2)
+      );
+      throw error;
+    }
+    if (!pageRows.length) throw new Error(`Empty candle page for ${interval}`);
+    pageRows.sort((a,b)=>a.time-b.time);
+    for (const x of pageRows) {
+      if (all.has(x.time)) throw new Error(`Duplicate candle timestamp across pages for ${interval}: ${x.time}`);
+      all.set(x.time, x);
+    }
     const oldest = pageRows[0].time;
     if (!Number.isFinite(oldest) || oldest <= 0 || oldest === endTime) break;
+    // Bitunix endTime is an exclusive bound. Use the candle's aligned open
+    // time itself so the next page starts strictly before it without shifting
+    // the request off the documented interval boundary.
     endTime = oldest;
     await new Promise(resolve => setTimeout(resolve, 180));
   }
-  return [...all.values()].sort((a,b)=>a.time-b.time).slice(-TARGET);
+  const ordered = [...all.values()].sort((a,b)=>a.time-b.time);
+  validateCandleSeries(ordered, interval);
+  return ordered.slice(-TARGET);
 }
 
 function ema(a, p) {
@@ -85,10 +113,10 @@ function indicators(c) {
   const {atr,adx}=atrAdx(c);
   return {e9,e21,e50,e200,rsi:rsi(close),m,sig,atr,adx};
 }
-function simulate(c, ind, mode) {
+function simulate(c, ind, mode, startIndex=220, endIndex=c.length-1) {
   let equity=50, peak=50, maxDD=0, wins=0, grossWin=0, grossLoss=0, costs=0, trades=0;
-  let i=220;
-  while(i<c.length-1 && equity>0){
+  let i=Math.max(220,startIndex);
+  while(i<endIndex && equity>0){
     const vals=[ind.e9[i],ind.e21[i],ind.e50[i],ind.e200[i],ind.rsi[i],ind.m[i],ind.sig[i],ind.atr[i],ind.adx[i]];
     if(vals.some(x=>x===null||!Number.isFinite(x))){i++;continue;}
     const trendBuy=ind.e50[i]>ind.e200[i] && c[i].close>ind.e200[i];
@@ -104,8 +132,8 @@ function simulate(c, ind, mode) {
     const sl=long?rawEntry-stopDist:rawEntry+stopDist,tp=long?rawEntry+2*stopDist:rawEntry-2*stopDist;
     const costRate=FEE+SLIPPAGE;
     const qty=(equity*RISK)/(stopDist+(rawEntry+sl)*costRate);
-    let rawExit=c.at(-1).close, exitIndex=c.length-1;
-    for(let j=i+1;j<c.length;j++){
+    let rawExit=c[endIndex].close, exitIndex=endIndex;
+    for(let j=i+1;j<=endIndex;j++){
       const hitSL=long?c[j].low<=sl:c[j].high>=sl;
       const hitTP=long?c[j].high>=tp:c[j].low<=tp;
       if(hitSL||hitTP){rawExit=hitSL?sl:tp;exitIndex=j;break;}
@@ -121,24 +149,35 @@ function simulate(c, ind, mode) {
   return {trades,winRate:trades?100*wins/trades:0,netPnl:equity-50,endingEquity:equity,maxDrawdown:maxDD,profitFactor:grossLoss?grossWin/grossLoss:(grossWin?999:0),costs};
 }
 const report=[];
+const modes=["baseline","trend","trend_adx20","trend_adx25","trend_adx30"];
 for(const interval of INTERVALS){
   const c=await candles(interval);
-  if(c.length<1000) throw new Error(`Only ${c.length} candles received for ${interval}`);
+  if(c.length<TARGET) throw new Error(`Only ${c.length}/${TARGET} valid candles received for ${interval}`);
   const ind=indicators(c);
-  for(const mode of ["baseline","trend","trend_adx20","trend_adx25","trend_adx30"]){
-    report.push({interval,candles:c.length,from:new Date(c[0].time).toISOString(),to:new Date(c.at(-1).time).toISOString(),mode,...simulate(c,ind,mode)});
-  }
+  const split=chronologicalSplit(c.length,{train:0.60,validation:0.20,holdout:0.20,minPerSegment:300});
+  const evaluate=(mode,range)=>simulate(c,ind,mode,range.start,range.end);
+  const training=modes.map(mode=>({mode,...evaluate(mode,split.train)}));
+  const validation=modes.map(mode=>({mode,...evaluate(mode,split.validation)}));
+  const selected=[...validation].sort((a,b)=>b.netPnl-a.netPnl)[0];
+  const holdout=evaluate(selected.mode,split.holdout);
+  report.push({
+    interval,candles:c.length,from:new Date(c[0].time).toISOString(),to:new Date(c.at(-1).time).toISOString(),
+    split:{train:split.train,validation:split.validation,holdout:split.holdout},
+    training,validation,selectedMode:selected.mode,holdout
+  });
 }
 const md=[
-"# Phantom EA Lite — strategy audit",
+"# Phantom EA Lite — chronological strategy audit",
 "",
-"Assumptions: BTCUSDT linear futures; initial equity 50 USDT; 1% risk/trade; fee 0.06% and slippage 0.02% per side; ATR(14) stop 1.5x and target 2R; same-candle SL/TP resolves to SL; no funding or additional spread.",
+"Assumptions: BTCUSDT linear futures; initial equity 50 USDT reset independently per segment; 1% risk/trade; fee 0.06% and slippage 0.02% per side; ATR(14) stop 1.5x and target 2R; same-candle SL/TP resolves to SL; no funding or additional spread.",
 "",
-"| Timeframe | Candles | Variant | Trades | Win rate | Net P/L | Ending equity | Max DD | Profit factor | Costs |",
-"|---|---:|---|---:|---:|---:|---:|---:|---:|---:|",
-...report.map(x=>`| ${x.interval} | ${x.candles} | ${x.mode} | ${x.trades} | ${x.winRate.toFixed(1)}% | ${x.netPnl.toFixed(2)} | ${x.endingEquity.toFixed(2)} | ${x.maxDrawdown.toFixed(2)}% | ${x.profitFactor.toFixed(2)} | ${x.costs.toFixed(2)} |`),
+"Chronological split: first 60% training, next 20% validation, final 20% untouched holdout. Indicators are causal and calculated on the ordered series; every simulated position is forced to close within its own segment. Strategy variant is selected using validation net P/L only; holdout is evaluated once using that selected variant.",
 "",
-"Variants: baseline = EMA 9/21 + RSI 14 + MACD; trend = baseline plus EMA 50/200 trend direction; trend_adx20/25/30 = trend plus ADX(14) above the named threshold. This is a historical screening test, not a guarantee or live-readiness certification."
+"| Timeframe | Training candles | Validation candles | Selected variant | Holdout trades | Holdout win rate | Holdout net P/L | Holdout ending equity | Holdout max DD | Holdout profit factor | Holdout costs |",
+"|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|",
+...report.map(x=>`| ${x.interval} | ${x.split.train.end-x.split.train.start+1} | ${x.split.validation.end-x.split.validation.start+1} | ${x.selectedMode} | ${x.holdout.trades} | ${x.holdout.winRate.toFixed(1)}% | ${x.holdout.netPnl.toFixed(2)} | ${x.holdout.endingEquity.toFixed(2)} | ${x.holdout.maxDrawdown.toFixed(2)}% | ${x.holdout.profitFactor.toFixed(2)} | ${x.holdout.costs.toFixed(2)} |`),
+"",
+"Training and validation metrics are retained in report.json for audit. Holdout is never used to select a strategy. Results are historical simulations, not a guarantee or live-readiness certification."
 ].join("\n");
 await fs.mkdir("audit-output",{recursive:true});
 await fs.writeFile("audit-output/report.json",JSON.stringify(report,null,2));
