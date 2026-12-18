@@ -48,6 +48,14 @@ const duplicateBars=bars.map(x=>({...x}));duplicateBars[100].time=duplicateBars[
 const invalidOhlc=bars.map(x=>({...x}));invalidOhlc[100].low=invalidOhlc[100].high+1;assert.equal(validateBars(invalidOhlc).ok,false);
 assert.equal(validateBars(bars.slice(1)).ok,true);
 assert.equal(predict(bars).ready,true);
+stored={...model,weights:[100,...Array(11).fill(0)]};
+const baseLatestPrediction=predict(bars);
+const changedLatestBars=bars.map(x=>({...x}));
+changedLatestBars[changedLatestBars.length-1].close=changedLatestBars[changedLatestBars.length-2].close*1.1;
+changedLatestBars[changedLatestBars.length-1].high=Math.max(changedLatestBars[changedLatestBars.length-1].high,changedLatestBars[changedLatestBars.length-1].close);
+const changedLatestPrediction=predict(changedLatestBars);
+assert.notEqual(changedLatestPrediction.probability,baseLatestPrediction.probability,"ML inference must use the newest closed candle");
+stored=model;
 assert.equal(predict([...bars].reverse()).ready,false);
 const predictorGap=bars.map(x=>({...x}));predictorGap[100].time+=900000;assert.equal(predict(predictorGap).ready,false);
 const dup=bars.map(x=>({...x}));dup[100].time=dup[99].time;assert.equal(predict(dup).ready,false);
