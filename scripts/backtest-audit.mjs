@@ -27,7 +27,24 @@ async function candles(interval) {
       time: Number(x.time), open: Number(x.open), high: Number(x.high),
       low: Number(x.low), close: Number(x.close)
     }));
-    validateCandlePage(pageRows, interval);
+    try {
+      validateCandlePage(pageRows, interval);
+    } catch (error) {
+      await fs.mkdir("audit-output", { recursive: true });
+      await fs.writeFile(
+        "audit-output/failure.json",
+        JSON.stringify({
+          status: "failed",
+          interval,
+          symbol: SYMBOL,
+          request: Object.fromEntries(u.searchParams.entries()),
+          capturedAt: new Date().toISOString(),
+          error: error.message,
+          rawResponse: body
+        }, null, 2)
+      );
+      throw error;
+    }
     if (!pageRows.length) throw new Error(`Empty candle page for ${interval}`);
     pageRows.sort((a,b)=>a.time-b.time);
     for (const x of pageRows) {
