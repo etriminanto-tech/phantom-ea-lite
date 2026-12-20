@@ -69,7 +69,7 @@ for(const invalid of [
  {...model,trainedAt:"not-a-date"}
 ]){stored=invalid;assert.equal(predict(bars).ready,false)}
 stored=model;
-console.log("ML inference and candle integrity guards: 16 assertions passed.");
+console.log("ML inference and candle integrity guards: 17 assertions passed.");
 
 const splitFn=window.__phantomMLPurgedSplit;
 const samples=Array.from({length:20},(_,i)=>({i:i*2,x:[i],y:i%2}));
@@ -112,4 +112,4 @@ assert.throws(()=>validateCandlePage([{time:1797590400000,open:44340,high:44487,
 assert.throws(()=>validateCandlePage([{time:1797561000000,open:44682.6,high:44680.5,low:44377.3,close:44499.9}],"5m"),/OHLC/i);
 // Regression for the third malformed candle captured in the 2026-12-18 audit #68 raw response.
 assert.throws(()=>validateCandlePage([{time:1797612900000,open:45642.4,high:45630.2,low:45433.3,close:45449.2}],"5m"),/OHLC/i);
-console.log("Backtest candle integrity: 14 assertions passed.");
+console.log("Backtest candle integrity: 16 assertions passed.");
