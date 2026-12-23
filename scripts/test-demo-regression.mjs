@@ -6,7 +6,8 @@ import { validateCandlePage, validateCandleSeries } from "./candle-integrity.mjs
 // Exercise the actual API handler without contacting a broker.
 const apiSource=fs.readFileSync(new URL("../api/market.js",import.meta.url),"utf8").replace("export default async function handler","module.exports = async function handler");
 let fetchCalls=0;
-const apiContext={module:{exports:null},URLSearchParams,Date,Number,String,Math,Set,fetch:async()=>{fetchCalls++;return {ok:true,status:200,json:async()=>({code:0,data:[]})}}};
+let upstreamData=[];
+const apiContext={module:{exports:null},URLSearchParams,Date,Number,String,Math,Set,fetch:async()=>{fetchCalls++;return {ok:true,status:200,json:async()=>({code:0,data:upstreamData})}}};
 vm.runInNewContext(apiSource,apiContext,{timeout:3000});
 const handler=apiContext.module.exports;
 async function request(query,method="GET"){
@@ -29,7 +30,23 @@ for(const value of ["123abc","1.5","-10","9007199254740992"]) {
 assert.equal((await request({type:"kline",limit:"10"})).status,200);
 assert.equal((await request({type:"kline",limit:"200",endTime:"1700000000000"})).status,200);
 assert.equal((await request({type:"kline",limit:"10"},"POST")).status,405);
-console.log("Market API validation: 23 assertions passed; invalid inputs made no upstream requests.");
+const validUpstreamCandle={time:1700000000000,open:"100",high:"105",low:"98",close:"103"};
+upstreamData=[validUpstreamCandle];
+assert.equal((await request({type:"kline",limit:"10"})).status,200,"valid upstream candle accepted");
+for (const malformed of [
+ {...validUpstreamCandle,high:"99"},
+ {...validUpstreamCandle,low:"104"},
+ {...validUpstreamCandle,open:"NaN"},
+ {...validUpstreamCandle,time:"not-a-time"},
+ {...validUpstreamCandle,close:"0"},
+ null
+]) {
+ upstreamData=[malformed];
+ assert.equal((await request({type:"kline",limit:"10"})).status,502,"malformed upstream candle rejected");
+}
+upstreamData={unexpected:"shape"};
+assert.equal((await request({type:"kline",limit:"10"})).status,502,"non-array upstream payload rejected");
+console.log("Market API validation: input guards and upstream OHLC validation passed.");
 
 // Exercise the actual browser ML predictor with a valid synthetic model and candles.
 const mlSource=fs.readFileSync(new URL("../ml-engine.js",import.meta.url),"utf8");
