@@ -62,6 +62,23 @@ export default async function handler(req, res) {
     if (!upstream.ok || Number(body.code) !== 0) {
       return res.status(502).json({ ok: false, error: "Bitunix market API error", upstreamStatus: upstream.status, detail: body.msg || "Unexpected response" });
     }
+    if (type === "kline") {
+      const candles = body.data;
+      const validCandles = Array.isArray(candles) && candles.every((candle) => {
+        if (!candle || typeof candle !== "object") return false;
+        const open = Number(candle.open);
+        const high = Number(candle.high);
+        const low = Number(candle.low);
+        const close = Number(candle.close);
+        const time = Number(candle.time);
+        return [open, high, low, close].every((value) => Number.isFinite(value) && value > 0)
+          && Number.isSafeInteger(time) && time > 0
+          && high >= Math.max(open, close) && low <= Math.min(open, close) && high >= low;
+      });
+      if (!validCandles) {
+        return res.status(502).json({ ok: false, error: "Invalid candle data from Bitunix" });
+      }
+    }
     return res.status(200).json({ ok: true, source: "Bitunix Futures public API", type, symbol, data: body.data, fetchedAt: new Date().toISOString() });
   } catch (error) {
     return res.status(502).json({ ok: false, error: "Could not reach Bitunix public API" });
