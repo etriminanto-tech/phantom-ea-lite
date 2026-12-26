@@ -25,10 +25,26 @@ export default async function handler(req, res) {
     if (!allowedIntervals.has(interval)) {
       return res.status(400).json({ ok: false, error: "Interval not allowed" });
     }
-    const limit = Math.min(200, Math.max(10, Number.parseInt(req.query.limit || "100", 10) || 100));
-    const endTime = Number.parseInt(req.query.endTime || "", 10);
-    if (req.query.endTime && (!Number.isSafeInteger(endTime) || endTime <= 0)) {
-      return res.status(400).json({ ok: false, error: "Invalid endTime" });
+    const rawLimit = req.query.limit;
+    const limitText = rawLimit === undefined || rawLimit === "" ? "100" : String(rawLimit);
+    if (!/^\d+$/.test(limitText)) {
+      return res.status(400).json({ ok: false, error: "Invalid limit" });
+    }
+    const limit = Number(limitText);
+    if (!Number.isSafeInteger(limit) || limit < 10 || limit > 200) {
+      return res.status(400).json({ ok: false, error: "Invalid limit" });
+    }
+    const rawEndTime = req.query.endTime;
+    let endTime;
+    if (rawEndTime !== undefined && rawEndTime !== "") {
+      const endTimeText = String(rawEndTime);
+      if (!/^\d+$/.test(endTimeText)) {
+        return res.status(400).json({ ok: false, error: "Invalid endTime" });
+      }
+      endTime = Number(endTimeText);
+      if (!Number.isSafeInteger(endTime) || endTime <= 0) {
+        return res.status(400).json({ ok: false, error: "Invalid endTime" });
+      }
     }
     path = "/api/v1/futures/market/kline";
     params.set("interval", interval);
@@ -45,6 +61,23 @@ export default async function handler(req, res) {
     const body = await upstream.json();
     if (!upstream.ok || Number(body.code) !== 0) {
       return res.status(502).json({ ok: false, error: "Bitunix market API error", upstreamStatus: upstream.status, detail: body.msg || "Unexpected response" });
+    }
+    if (type === "kline") {
+      const candles = body.data;
+      const validCandles = Array.isArray(candles) && candles.every((candle) => {
+        if (!candle || typeof candle !== "object") return false;
+        const open = Number(candle.open);
+        const high = Number(candle.high);
+        const low = Number(candle.low);
+        const close = Number(candle.close);
+        const time = Number(candle.time);
+        return [open, high, low, close].every((value) => Number.isFinite(value) && value > 0)
+          && Number.isSafeInteger(time) && time > 0
+          && high >= Math.max(open, close) && low <= Math.min(open, close) && high >= low;
+      });
+      if (!validCandles) {
+        return res.status(502).json({ ok: false, error: "Invalid candle data from Bitunix" });
+      }
     }
     return res.status(200).json({ ok: true, source: "Bitunix Futures public API", type, symbol, data: body.data, fetchedAt: new Date().toISOString() });
   } catch (error) {
