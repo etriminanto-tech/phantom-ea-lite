@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import { validateCandlePage, validateCandleSeries } from "./candle-integrity.mjs";
 import { chronologicalSplit } from "./backtest-split.mjs";
+import { rsi } from "./indicators.mjs";
 
 const BASE = "https://fapi.bitunix.com/api/v1/futures/market/kline";
 const SYMBOL = "BTCUSDT";
@@ -71,16 +72,6 @@ function ema(a, p) {
   out[p-1] = v;
   const k = 2/(p+1);
   for (let i=p;i<a.length;i++) out[i] = v = a[i]*k + v*(1-k);
-  return out;
-}
-function rsi(a,p=14) {
-  const out=Array(a.length).fill(null);
-  if(a.length<=p)return out;
-  let g=0,l=0;
-  for(let i=1;i<=p;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d);}
-  let ag=g/p,al=l/p;
-  out[p]=al===0?100:100-100/(1+ag/al);
-  for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(0,d))/p;al=(al*(p-1)+Math.max(0,-d))/p;out[i]=al===0?100:100-100/(1+ag/al);}
   return out;
 }
 function atrAdx(c,p=14) {
