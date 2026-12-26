@@ -2,6 +2,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 import { validateCandlePage, validateCandleSeries } from "./candle-integrity.mjs";
+import { rsi as backtestRsi } from "./indicators.mjs";
 
 // Exercise the actual API handler without contacting a broker.
 const apiSource=fs.readFileSync(new URL("../api/market.js",import.meta.url),"utf8").replace("export default async function handler","module.exports = async function handler");
@@ -134,3 +135,10 @@ assert.throws(()=>validateCandlePage([{time:1797561000000,open:44682.6,high:4468
 // Regression for the third malformed candle captured in the 2026-12-18 audit #68 raw response.
 assert.throws(()=>validateCandlePage([{time:1797612900000,open:45642.4,high:45630.2,low:45433.3,close:45449.2}],"5m"),/OHLC/i);
 console.log("Backtest candle integrity: 16 assertions passed.");
+
+// Backtest RSI must use the same neutral flat-market semantics as ML.
+const flatRsi = backtestRsi(Array(20).fill(100));
+assert.equal(flatRsi.at(-1), 50, "backtest RSI is neutral for a flat market");
+assert.equal(backtestRsi(Array.from({length:20},(_,i)=>100+i)).at(-1), 100, "backtest RSI is 100 for gains only");
+assert.equal(backtestRsi(Array.from({length:20},(_,i)=>120-i)).at(-1), 0, "backtest RSI is 0 for losses only");
+console.log("Backtest RSI flat/rising/falling regression: 3 assertions passed.");
