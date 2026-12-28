@@ -26,7 +26,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false, error: "Interval not allowed" });
     }
     const rawLimit = req.query.limit === undefined ? "100" : req.query.limit;
-    if (typeof rawLimit !== "string" || !/^\\d+$/.test(rawLimit)) {
+    if (typeof rawLimit !== "string" || !/^\d+$/.test(rawLimit)) {
       return res.status(400).json({ ok: false, error: "Invalid limit" });
     }
     const limit = Number(rawLimit);
@@ -36,7 +36,7 @@ export default async function handler(req, res) {
     const rawEndTime = req.query.endTime;
     let endTime;
     if (rawEndTime !== undefined) {
-      if (typeof rawEndTime !== "string" || !/^\\d+$/.test(rawEndTime)) {
+      if (typeof rawEndTime !== "string" || !/^\d+$/.test(rawEndTime)) {
         return res.status(400).json({ ok: false, error: "Invalid endTime" });
       }
       endTime = Number(rawEndTime);
