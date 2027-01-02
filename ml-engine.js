@@ -33,7 +33,7 @@ async function getBars(){
   for(const x of page)if(!seen.has(x.time)){seen.add(x.time);all.push(x)}
   all.sort((a,b)=>a.time-b.time);pages++;
   const oldest=page[0].time;if(all.length>=target||page.length<200||!Number.isFinite(oldest))break;
-  endTime=oldest-1;
+  endTime=oldest;
   status('Mengunduh data historis: '+Math.min(all.length,target)+' / '+target+' candle…');
  }
  return all.slice(-target);
